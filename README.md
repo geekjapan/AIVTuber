@@ -52,7 +52,9 @@ macOS では日本語音声 Kyoko と音声波形を使います。他の OS で
 
 ## 制作ツールと検証
 
-20 件の上流リポジトリを Git サブモジュールで固定しています。通常起動では npm からランタイムだけを取得します。制作や外部アプリとの接続には、[全20件の対応表と手順](docs/integrations.md) を参照してください。Blender でサンプル VRM を作る方法と、動きを Live2D のモーションとして保存する方法もあります。
+21 件の参照プロジェクトを Git サブモジュールで固定しています。通常起動では npm からランタイムだけを取得します。[参照先と連携手順](docs/integrations.md) には、Blender でサンプル VRM を作る方法や、動きを Live2D のモーションとして保存する方法があります。
+
+[Soul2D](https://github.com/geekjapan/Soul2D) は 2D モデル制作と INP 書き出しの参照先です。AIVTuber での INX・INP の直接再生は未対応です。[nijilive での読み込み試験](docs/verification.md#soul2d-から-nijilive-への受け渡し) に確認結果をまとめています。
 
 ```sh
 npm run build

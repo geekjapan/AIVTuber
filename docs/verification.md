@@ -18,6 +18,14 @@
 | VCClient | 固定版のサーバーをビルドし、Chromium から WebSocket で接続。変換停止中はマイクを有効にしないことを確認。接続途中の切断、経路の不一致、変換後の音声フレームは仮想マイクと模擬サーバーで検証 |
 | OBS | 生成したシーンを隔離したプロファイルで読み込み、ブラウザソースでウインクを描画。下に色ソースを追加し、合成結果の四隅に元の色が残ることも確認 |
 
+## Soul2D から nijilive への受け渡し
+
+[Soul2D](https://github.com/geekjapan/Soul2D/blob/294b3e7fe6fec0408b44e314cd5b5a920df7e1e1/doc/commands.md#L83-L111) で「こはく」の PNG 19 枚から編集用の `.inx` を作り、配信用の `.inp` に書き出しました。Soul2D で両方を 400 × 480 に描画した PNG は一致しました。
+
+[nijilive](https://github.com/nijigenerate/nijilive/tree/87ca86cfd8cb9d777b123bfe7f291f11f32dac1f) の `queue-backend` では、INX は 19 パーツと 19 枚の画像を読み込めました。既定の設定で書き出した INP は TGA 画像の読み込みで `stream error` になりました。検証用のコピーで、行をまたぐ圧縮データを行ごとに分けると 19 パーツと 5 枚の画像を読み込めました。[Soul2D #145](https://github.com/geekjapan/Soul2D/issues/145) に単色画像 1 枚での再現手順を記載しています。
+
+この試験は静止画のレイヤーを使った読み込み確認です。nijilive での描画、口や目の動き、OBS への出力は未確認です。
+
 ## YouTube 配信の検証
 
 Node.js 26.15.1 と macOS で、実際の OBS Studio を隔離したプロファイルで起動しました。YouTube API はテスト用の応答を使い、映像と音声の送信先は同じ Mac の RTMP 受信プロセスに限定しました。

@@ -78,3 +78,7 @@
 	path = upstream/obs-studio
 	url = https://github.com/obsproject/obs-studio.git
 	shallow = true
+[submodule "upstream/Soul2D"]
+	path = upstream/Soul2D
+	url = https://github.com/geekjapan/Soul2D.git
+	shallow = true

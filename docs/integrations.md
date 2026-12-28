@@ -2,11 +2,11 @@
 
 スタジオは1つの操作画面で、2D と 3D のどちらにも同じ顔の向き、目の開き、口の開き、表情を渡します。制作ツールとはファイルで、トラッカーや音声アプリとはローカル通信で接続します。Unity や Blender が必要になるのは、それらでモデルを編集するときです。
 
-## 20 件の接続先
+## 21 件の参照プロジェクト
 
-リンクは初回統合時に検証した上流のコミットです。現在の固定先は [upstream ディレクトリ](../upstream) で確認できます。アプリの入手やライセンスの確認も各リンクから行えます。
+リンクは各プロジェクトで参照したコミットです。現在の固定先は [upstream ディレクトリ](../upstream) で確認できます。
 
-| # | プロジェクト | スタジオへの接続方法 |
+| # | プロジェクト | 用途と連携範囲 |
 | --- | --- | --- |
 | 1 | [Iki](https://github.com/zeikar/iki/tree/d7483319c8c7b318a41a46842418a880bf3b32b9) | エディターで PNG のパーツを測定し、自動リグとテクスチャを生成。エンジンで描画し、物理演算を適用 |
 | 2 | [See-through](https://github.com/shitagaki-lab/see-through/tree/fc4440db7c076518e313f378e28b1504e9886a95) | 立ち絵の分割結果を元の位置に戻し、Iki が認識する名前の透過 PNG に変換 |
@@ -28,6 +28,7 @@
 | 18 | [Voice Changer](https://github.com/w-okada/voice-changer/tree/dd771c9311e726b37d066010818245136a13987a) | VCClient の WebSocket 経由でマイク音声を変換し、変換後の音量で口を駆動 |
 | 19 | [Handcrafted Persona Engine](https://github.com/elevenyellow/handcrafted-persona-engine/tree/a709b18b235c15ec361fb32dafaaa42c2c2af5ac) | Windows の Spout2 映像とスタジオの字幕を OBS で合成 |
 | 20 | [OBS Studio](https://github.com/obsproject/obs-studio/tree/1aa92f2402ef4ef79c867e412a57ddc2f344e276) | 透過映像と専用音声を取り込み、認証付き WebSocket で送出を制御。[YouTube 配信手順](youtube-live.md) |
+| 21 | [Soul2D](https://github.com/geekjapan/Soul2D/tree/294b3e7fe6fec0408b44e314cd5b5a920df7e1e1) | 2D モデルの編集と書き出しの参照先。[nijilive での INX・INP 読み込み結果](verification.md#soul2d-から-nijilive-への受け渡し)。スタジオでの直接再生は未対応 |
 
 ## 2D モデルを作る
 

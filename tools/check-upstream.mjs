@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 
 const git = (...args) => execFileSync('git', args, {encoding:'utf8'}).trim()
 const pins = git('ls-files', '--stage', 'upstream/').split('\n')
-assert.equal(pins.length, 20, 'Expected exactly 20 upstream gitlinks')
+assert.equal(pins.length, 21, 'Expected exactly 21 upstream gitlinks')
 for (const line of pins) {
   const [mode, sha, stage, path] = line.split(/\s+/)
   assert.equal(mode, '160000')
@@ -21,7 +21,7 @@ for (const path of ['iki/packages/editor','iki/packages/engine','iki/packages/fo
   const {name, version} = JSON.parse(readFileSync(`upstream/${path}/package.json`))
   assert.equal(dependencies[name] ?? devDependencies[name], version, name)
 }
-console.log('20 upstream commits verified.')
+console.log(`${pins.length} upstream commits verified.`)
 const manifest = new URL('../unity/Packages/manifest.json',import.meta.url)
 for (const [id,source] of Object.entries(JSON.parse(readFileSync(manifest)).dependencies)) {
   if (!source.startsWith('file:')) continue
