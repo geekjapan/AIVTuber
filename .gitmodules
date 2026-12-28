@@ -1,0 +1,80 @@
+[submodule "upstream/iki"]
+	path = upstream/iki
+	url = https://github.com/zeikar/iki.git
+	shallow = true
+[submodule "upstream/see-through"]
+	path = upstream/see-through
+	url = https://github.com/shitagaki-lab/see-through.git
+	shallow = true
+[submodule "upstream/mesh-avatar-studio"]
+	path = upstream/mesh-avatar-studio
+	url = https://github.com/shinshin86/mesh-avatar-studio.git
+	shallow = true
+[submodule "upstream/live2d-add-motion-sample-web-ui"]
+	path = upstream/live2d-add-motion-sample-web-ui
+	url = https://github.com/shinshin86/live2d-add-motion-sample-web-ui.git
+	shallow = true
+[submodule "upstream/still2rig-psd"]
+	path = upstream/still2rig-psd
+	url = https://github.com/shinshin86/still2rig-psd.git
+	shallow = true
+[submodule "upstream/mcp-for-blender"]
+	path = upstream/mcp-for-blender
+	url = https://github.com/ahujasid/mcp-for-blender.git
+	shallow = true
+[submodule "upstream/VRM-Addon-for-Blender"]
+	path = upstream/VRM-Addon-for-Blender
+	url = https://github.com/saturday06/VRM-Addon-for-Blender.git
+	shallow = true
+[submodule "upstream/UniVRM"]
+	path = upstream/UniVRM
+	url = https://github.com/vrm-c/UniVRM.git
+	shallow = true
+[submodule "upstream/lilToon"]
+	path = upstream/lilToon
+	url = https://github.com/lilxyzw/lilToon.git
+	shallow = true
+[submodule "upstream/TalkingHead"]
+	path = upstream/TalkingHead
+	url = https://github.com/met4citizen/TalkingHead.git
+	shallow = true
+[submodule "upstream/mediapipe"]
+	path = upstream/mediapipe
+	url = https://github.com/google-ai-edge/mediapipe.git
+	shallow = true
+[submodule "upstream/OpenSeeFace"]
+	path = upstream/OpenSeeFace
+	url = https://github.com/emilianavt/OpenSeeFace.git
+	shallow = true
+[submodule "upstream/SystemAnimatorOnline"]
+	path = upstream/SystemAnimatorOnline
+	url = https://github.com/ButzYung/SystemAnimatorOnline.git
+	shallow = true
+[submodule "upstream/VMagicMirror"]
+	path = upstream/VMagicMirror
+	url = https://github.com/malaybaku/VMagicMirror.git
+	shallow = true
+[submodule "upstream/VTubeStudio"]
+	path = upstream/VTubeStudio
+	url = https://github.com/DenchiSoft/VTubeStudio.git
+	shallow = true
+[submodule "upstream/airi"]
+	path = upstream/airi
+	url = https://github.com/moeru-ai/airi.git
+	shallow = true
+[submodule "upstream/aituber-kit"]
+	path = upstream/aituber-kit
+	url = https://github.com/tegnike/aituber-kit.git
+	shallow = true
+[submodule "upstream/voice-changer"]
+	path = upstream/voice-changer
+	url = https://github.com/w-okada/voice-changer.git
+	shallow = true
+[submodule "upstream/handcrafted-persona-engine"]
+	path = upstream/handcrafted-persona-engine
+	url = https://github.com/elevenyellow/handcrafted-persona-engine.git
+	shallow = true
+[submodule "upstream/obs-studio"]
+	path = upstream/obs-studio
+	url = https://github.com/obsproject/obs-studio.git
+	shallow = true
