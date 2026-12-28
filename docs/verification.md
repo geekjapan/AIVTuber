@@ -20,11 +20,11 @@
 
 ## Soul2D から nijilive への受け渡し
 
-[Soul2D](https://github.com/geekjapan/Soul2D/blob/294b3e7fe6fec0408b44e314cd5b5a920df7e1e1/doc/commands.md#L83-L111) で「こはく」の PNG 19 枚から編集用の `.inx` を作り、配信用の `.inp` に書き出しました。Soul2D で両方を 400 × 480 に描画した PNG は一致しました。
+[Soul2D](https://github.com/geekjapan/Soul2D/blob/00fdc68ff26a20fdc5908442bc543cc75d648ee3/doc/commands.md#L83-L111) で「こはく」の PNG 19 枚から編集用の `.inx` を作り、既定の設定で `.inp` に書き出しました。[#145](https://github.com/geekjapan/Soul2D/issues/145) の[修正後](https://github.com/geekjapan/Soul2D/pull/146)は、旧版で画像の読み込みに失敗した単色画像 6 サイズと「こはく」の全 7 件で、書き出した INP をそのまま [nijilive](https://github.com/nijigenerate/nijilive/tree/87ca86cfd8cb9d777b123bfe7f291f11f32dac1f) で読み込めました。
 
-[nijilive](https://github.com/nijigenerate/nijilive/tree/87ca86cfd8cb9d777b123bfe7f291f11f32dac1f) の `queue-backend` では、INX は 19 パーツと 19 枚の画像を読み込めました。既定の設定で書き出した INP は TGA 画像の読み込みで `stream error` になりました。検証用のコピーで、行をまたぐ圧縮データを行ごとに分けると 19 パーツと 5 枚の画像を読み込めました。[Soul2D #145](https://github.com/geekjapan/Soul2D/issues/145) に単色画像 1 枚での再現手順を記載しています。
+「こはく」は INX の画像 19 枚が INP では 5 枚にまとまり、19 パーツすべてでメッシュの頂点座標と対応する画像領域の画素が一致しました。nijilive の OpenGL 描画で INX と INP を比較すると、400 × 480 と 800 × 960 の両方で、透明度を含む全画素が一致しました。Soul2D でも 400 × 480 で両形式の静止画が一致しました。
 
-この試験は静止画のレイヤーを使った読み込み確認です。nijilive での描画、口や目の動き、OBS への出力は未確認です。
+読み込みとパーツ数は、[Soul2D の検証スクリプト](https://github.com/geekjapan/Soul2D/blob/00fdc68ff26a20fdc5908442bc543cc75d648ee3/tools/verify-inp-nijilive.sh) で再確認できます。今回の入力は静止画のレイヤーです。AIVTuber での直接再生は未対応で、口や目の動きと OBS への出力は未確認です。
 
 ## YouTube 配信の検証
 
