@@ -14,6 +14,22 @@ function setup(generate) {
   return {turns,plays,updates,resets,comment,playback,scene,tick:ms => now += ms}
 }
 
+test('each queued reply keeps the voice chosen when the comment arrived', async () => {
+  let voice = 'mio'
+  const replies = []
+  const answer = Promise.withResolvers()
+  const turns = createTurns({send:() => {},reset:() => {},play:item => replies.push(item),
+    getVoice:() => voice,generate:() => answer.promise})
+  turns.submit({source:'youtube',mode:'chat',text:'初見です'})
+  turns.submit({source:'practice',mode:'sample',text:'ありがとう'})
+  voice = 'yamato'
+  turns.submit({source:'api',mode:'voice',text:'こんばんは'})
+  answer.resolve('ようこそ！')
+  await answer.promise
+  for (let i=0;i<3;i++) turns.playback({id:replies[i].id,event:'finish'})
+  assert.deepEqual(replies.map(item => item.voice),['mio','mio','yamato'])
+})
+
 test('a greeting moves for one turn, preserves tracking and respects the manual expression', () => {
   const {comment,playback,scene} = setup()
   comment('初見です！')

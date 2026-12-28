@@ -8,7 +8,13 @@ import { chromium } from 'playwright'
 import { startStudio } from '../server/main.mjs'
 import { fakeYouTube } from './live-fixture.mjs'
 import { fakeObs } from './obs-fixture.mjs'
+import { chibiVoices, hasChibi } from '../server/chibi.mjs'
 
+const voice = process.argv[2] ?? (process.platform === 'darwin' ? 'kyoko' : undefined)
+if (process.argv[2]) {
+  assert.ok(chibiVoices.includes(voice),'Expected mio or yamato')
+  assert.ok(await hasChibi(),'Run npm run voices first')
+}
 const dir = await mkdtemp(join(tmpdir(),'aivtuber-browser-'))
 const fake = fakeYouTube(dir)
 const obs = await fakeObs()
@@ -95,10 +101,13 @@ try {
   assert.equal(fake.events.length,1)
   await click('close-live')
   console.log('Offline consent callback, time zone, privacy, audience, creation, binding and reselect OK')
-  if (process.platform === 'darwin') {
-    const gestures = [],lines = []
+  if (voice) {
+    const gestures = [],lines = [],spoken = []
     const speaker = await context.newPage()
     const viewer = await context.newPage()
+    speaker.on('request',req => {
+      if (req.url() === studio.url+'/api/voice') spoken.push(req.postDataJSON().voice)
+    })
     speaker.on('pageerror',error => errors.push(error.message))
     viewer.on('websocket',socket => socket.on('framereceived',({payload}) => {
       const event = JSON.parse(payload)
@@ -110,6 +119,7 @@ try {
     await speaker.goto(studio.url+'/audio')
     await speaker.mouse.click(12,12)
     await page.bringToFront()
+    await get('voice').selectOption(voice)
     await page.waitForFunction(() => !document.querySelector('#output').options[1].disabled)
     await get('output').selectOption('obs')
     await get('engine').selectOption('chat')
@@ -132,6 +142,7 @@ try {
     await viewer.locator('#stage').getByText(/ミントグリーン/).waitFor()
     await get('phase').getByText('待機中').waitFor()
     assert.deepEqual(gestures,['greet','tilt'])
+    assert.deepEqual(spoken,[voice,voice])
     assert.deepEqual(lines,['初めまして、こはくです。','好きな色はミントグリーンだよ。'])
     assert.deepEqual(prompts,['初見です','好きな色は何?'])
     await click('end-live')
@@ -141,7 +152,7 @@ try {
     await speaker.close()
     await page.waitForFunction(() => document.querySelector('#output').options[1].disabled)
     assert.equal(await get('output').inputValue(),'obs')
-    console.log('Mock YouTube + authenticated OBS protocol → two unique replies, gestures, macOS voice, silent controller, verified shutdown OK')
+    console.log('Mock YouTube + authenticated OBS protocol → two unique replies, gestures,',voice,'voice, silent controller, verified shutdown OK')
   } else console.log('SKIP OBS browser voice integration outside macOS')
   assert.deepEqual(errors,[])
 } finally {

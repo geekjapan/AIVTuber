@@ -121,6 +121,8 @@ select, input[readonly] {background-color:#242535; border:1px solid #393a4e; bor
 .voice h2 {margin-right:auto}
 .voice h2 svg {color:var(--accent)}
 .voice select {height:32px;padding:3px 8px;font-size:12px}
+.voice-choice {color:var(--muted);font-size:13px;gap:6px}
+#voice {width:100px;color:var(--paper)}
 .captions {gap:4px;cursor:pointer;margin-left:7px}
 .captions input {accent-color:var(--mint);width:15px;height:15px}
 form {display:flex;align-items:center;gap:8px;border-radius:13px; margin-top:14px; padding:10px 12px 10px 16px; background:#10111d; border:1px solid var(--edge)}
@@ -167,10 +169,15 @@ dialog input {width:100%}
   .model {margin:14px 0}
   .backgrounds {gap:10px;padding:9px}
   .backgrounds button {width:18px; height:18px}
-  .voice select {max-width:46%}
+  .voice select {min-width:0}
   textarea {font-size:16px}
   .actions {flex-wrap:wrap}
   #play {padding:0 12px}
+}
+@media(max-width:560px),(min-width:781px) and (max-width:870px) {
+  .voice .row {display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .captions {grid-column:2;grid-row:1;justify-self:end}
+  .voice-choice {justify-self:end}
 }
 @media(max-width:390px) {
   .connection, #play svg, #copy svg {display:none}

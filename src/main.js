@@ -12,10 +12,11 @@ const url = location.origin + '/stage'
 const names = {iki:'2D · Iki',mavatar:'2D · Mesh Avatar',psd:'2D · Still2Rig',
   inx:'2D · nijilive INX',inp:'2D · nijilive INP',vrm:'3D · VRM',glb:'3D · TalkingHead'}
 const modes = {apple:'Apple で応答',chat:'ローカルAIで応答',airi:'AIRI で応答',kit:'AITuberKit に送る'}
+const voices = {kyoko:'Kyoko',browser:'ブラウザ',mio:'mio',yamato:'yamato'}
 let socket, scene, capabilities, noticeTimer, stopCamera, stopVts, busy, currentId, filename, clip
 const captionsOnly = overlay && new URLSearchParams(location.search).has('captions')
 const stage = captionsOnly || speaker ? null : createStage($('stage'),notify)
-const player = output(send,() => $('captions').checked,notify)
+const player = output(send,() => $('captions').checked,notify,speaker)
 const audio = player.audio
 const live = overlay ? null : livePanel({send,notify,enable:soundOn,silence})
 
@@ -36,7 +37,7 @@ function send(type,value) {
 function setup(event) {
   capabilities = event
   if (speaker) {
-    if (event.nativeVoice) audio.enable().then(() => send('audioReady')).catch(() => notify('再生を許可してください。'))
+    audio.enable().then(() => send('audioReady')).catch(() => notify('再生を許可してください。'))
     return
   }
   live.setup(event)
@@ -47,9 +48,33 @@ function setup(event) {
   mode.options.length = 1
   for (const [key,label] of Object.entries(modes)) if (event[key === 'chat' ? 'llm' : key]) mode.add(new Option(label,key))
   if ([...mode.options].some(o => o.value === selected)) mode.value = selected
-  $('voice-engine').textContent = event.nativeVoice ? '読み上げ · macOS 日本語' : '読み上げ · ブラウザのローカル音声'
   $('help').textContent = event.camera ? 'MediaPipe のモデルを検出しました。' :
     'カメラを使うには、ターミナルで npm run camera を実行してから再起動してください。'
+}
+
+function showOutput(event) {
+  live.output(event)
+  $('audio').disabled = event.selected
+  const select = $('voice')
+  if (select.disabled && !event.installing && event.voices.length > 1) notify('mio と yamato を選べます。')
+  select.replaceChildren()
+  const missing = !event.voices.includes(event.voice)
+  if (missing) {
+    const previous = new Option(voices[event.voice]+'（要修復）',event.voice)
+    previous.disabled = true
+    select.add(previous)
+  }
+  for (const id of event.voices) {
+    const option = new Option(voices[id],id)
+    option.disabled = event.selected && id === 'browser'
+    select.add(option)
+  }
+  const action = missing || event.voices.length > 1 ? '音声データの確認・修復' : 'mio・yamato を取得（約10 MB）'
+  select.add(new Option(event.installing ? '取得中…' : action,'install'))
+  select.value = event.installing ? 'install' : event.voice
+  select.disabled = event.installing
+  $('voice-engine').textContent = missing ? '音声データの修復が必要です' : event.selected && !event.ready ? 'OBS 音声切断' :
+    (event.selected ? '音声出力 · OBS' : '読み上げ')+' · '+voices[event.voice]
 }
 
 function display(snapshot) {
@@ -86,12 +111,7 @@ function connect() {
     if (event.type === 'ready') setup(event)
     if (event.type === 'live') live.update(event)
     if (event.type === 'authorize') live.authorize(event.url)
-    if (event.type === 'output') {
-      live.output(event)
-      $('audio').disabled = event.selected
-      $('voice-engine').textContent = event.selected ? (event.ready ? '音声出力 · OBS' : 'OBS 音声切断') :
-        (capabilities.nativeVoice ? '読み上げ · macOS 日本語' : '読み上げ · ブラウザのローカル音声')
-    }
+    if (event.type === 'output') showOutput(event)
     if (event.type === 'scene') {
       document.documentElement.classList.add('connected')
       $('connection').textContent = 'ローカル接続'
@@ -104,7 +124,7 @@ function connect() {
       live.queue(event)
     }
     if (event.type === 'say') {
-      player.play(event,capabilities.nativeVoice,clip)
+      player.play(event,clip)
       if (event.file) clip = null
     }
     if (event.type === 'cancel') player.stop(event.id)
@@ -314,6 +334,7 @@ function studioControls() {
     })
   }
   $('mode').onchange = buttonText
+  $('voice').onchange = () => $('voice').value === 'install' ? send('installVoices') : send('voice',$('voice').value)
   $('speak').onsubmit = event => {
     event.preventDefault()
     if (busy) { if (currentId) { player.stop(currentId); send('skip',currentId) } return }

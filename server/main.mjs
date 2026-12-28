@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { WebSocketServer, WebSocket } from 'ws'
 import { expressions, formats, sources, pose } from '../src/pose.js'
 import { listenTracker, ports } from './tracking.mjs'
-import { speech, ask, forwardSpeech, hasAppleModel } from './voice.mjs'
+import { speech, ask, forwardSpeech, hasAppleModel, installVoices } from './voice.mjs'
+import { chibiVoices, hasChibi } from './chibi.mjs'
 import { createTurns } from './turns.mjs'
 import { createLive } from './live.mjs'
 import { obsCollection } from '../tools/obs.mjs'
@@ -16,6 +17,8 @@ const root = fileURLToPath(new URL('../',import.meta.url))
 const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css',
   '.svg':'image/svg+xml','.wasm':'application/wasm','.woff2':'font/woff2'}
 const camera = resolve(root,'upstream/mesh-avatar-studio/vendor/mediapipe/face_landmarker.task')
+const repair = '「声」で音声データを取得・修復してください。'
+const usesVoice = mode => mode !== 'file' && mode !== 'kit'
 
 function staticFile(path) {
   if (['/','/stage','/audio'].includes(path)) return resolve(root,'dist/index.html')
@@ -36,7 +39,7 @@ async function messageBody(req) {
   }
   const value = JSON.parse(Buffer.concat(chunks).toString())
   const text = typeof value?.text === 'string' && value.text.trim()
-  return text && text.length <= 500 ? text : null
+  return text && text.length <= 500 ? {text,voice:value.voice} : null
 }
 
 function send(ws, event) {
@@ -47,9 +50,33 @@ export async function startStudio(port,options) {
   const clients = new WebSocketServer({noServer:true, maxPayload:8192})
   let controller, tracker, asset, poseTimer, levelTimer, url
   let speaker, toObs = false, captions = true
+  const voices = [process.platform === 'darwin' ? 'kyoko' : 'browser']
+  if (await hasChibi()) voices.push(...chibiVoices)
+  let voice = voices[0], installing = false
   const sink = () => toObs ? speaker?.ready && speaker : controller
-  const outputState = () => ({selected:toObs,ready:Boolean(speaker?.ready)})
+  const outputState = () => ({selected:toObs,ready:Boolean(speaker?.ready && voice !== 'browser' && voices.includes(voice)),voices,voice,installing})
   function announceOutput() { send(controller,{type:'output',...outputState()}) }
+  function disableChibi() {
+    voices.splice(1)
+    turns.drop(item => usesVoice(item.mode) && chibiVoices.includes(item.voice),repair)
+    if (toObs && !voices.includes(voice)) live.stopChat('音声データを修復してから自動応答を再開してください。')
+  }
+  async function prepareVoices() {
+    if (installing) return announceOutput()
+    installing = true
+    announceOutput()
+    try {
+      await installVoices()
+      if (!await hasChibi()) throw new Error()
+      voices.splice(1,voices.length-1,...chibiVoices)
+    } catch {
+      disableChibi()
+      send(controller,{type:'error',message:'音声を取得できません。ネットワークと保存先を確認してください。'})
+    } finally {
+      installing = false
+      announceOutput()
+    }
+  }
   const scene = {type:'scene', source:'idle', expression:'neutral', zoom:1,
     model:null, caption:'', level:0, gesture:null, pose:null, viewers:0}
   const apple = await hasAppleModel()
@@ -61,6 +88,7 @@ export async function startStudio(port,options) {
     publish()
   }
   const turns = createTurns({
+    getVoice:() => voice,
     send:event => send(controller,event),
     play:event => {
       if (!sink()) throw new Error()
@@ -113,8 +141,17 @@ export async function startStudio(port,options) {
       return
     }
     if (type === 'playback' && !toObs) return turns.playback(value,draw)
+    if (type === 'installVoices') return prepareVoices()
+    if (type === 'voice') {
+      if (!voices.includes(value) || (toObs && value === 'browser')) {
+        announceOutput()
+        return send(controller,{type:'error',message:'この出力では選択した音声を使えません。'})
+      }
+      voice = value
+      return announceOutput()
+    }
     if (type === 'output' && typeof value === 'boolean') {
-      if (turns.busy() || (value && !speaker?.ready) || !live.canSwitch()) {
+      if (turns.busy() || (value && !outputState().ready) || !live.canSwitch()) {
         announceOutput()
         return send(controller,{type:'error',message:'発話と配信を停止し、OBS の専用音声を確認してください。'})
       }
@@ -134,7 +171,11 @@ export async function startStudio(port,options) {
     if (type === 'talk' || type === 'practice') {
       if (type === 'practice' && !live.practicing()) throw new Error()
       const mode = value.mode
-      if (!sink() || (toObs && (mode === 'file' || mode === 'kit'))) {
+      if (usesVoice(mode) && !voices.includes(voice)) {
+        turns.report()
+        return send(controller,{type:'error',message:repair})
+      }
+      if (!sink() || (toObs && !usesVoice(mode))) {
         turns.report()
         return send(controller,{type:'error',message:'OBS の専用音声を確認してください。音声ファイルと外部転送は手元の出力専用です。'})
       }
@@ -172,7 +213,7 @@ export async function startStudio(port,options) {
       if (controller) return client.close(1008,'Studio already open')
       controller = client
       client.session = crypto.randomUUID()
-      send(controller,{type:'ready',session:client.session,apple,camera:hasCamera, nativeVoice:process.platform === 'darwin',
+      send(controller,{type:'ready',session:client.session,apple,camera:hasCamera,
         airi:process.env.AIRI === '1', kit:Boolean(process.env.AITUBER_KEY && process.env.AITUBER_RECEIVER),
         llm:Boolean(process.env.LOCAL_MODEL)})
       live.publish()
@@ -194,11 +235,11 @@ export async function startStudio(port,options) {
     } else if (req.url === '/sound') {
       if (speaker) return client.close(1008,'Audio already open')
       speaker = client
-      send(client,{type:'ready',nativeVoice:process.platform === 'darwin'})
+      send(client,{type:'ready'})
       client.on('message',data => {
         try {
           const {type,value} = JSON.parse(data.toString())
-          if (type === 'audioReady' && process.platform === 'darwin') {
+          if (type === 'audioReady') {
             client.ready = true
             announceOutput()
           } else if (type === 'playback' && sink() === client) turns.playback(value,draw)
@@ -264,18 +305,33 @@ export async function startStudio(port,options) {
       publish()
       return reply(200,scene.model.id)
     }
-    const text = await messageBody(req).catch(() => null)
-    if (!text) return reply(400,'1〜500文字のテキストを入力してください。')
+    const body = await messageBody(req).catch(() => null)
+    if (!body) return reply(400,'1〜500文字のテキストを入力してください。')
+    const {text} = body
     try {
       if (path === '/api/say') {
         if (!controller) return reply(409,'操作画面を開いてください。')
+        if (!voices.includes(voice)) return reply(503,repair)
         if (!sink()) return reply(409,'OBS の専用音声を確認してください。')
         if (!turns.submit({text,mode:'voice',source:'api'})) return reply(429,'発話の待ち件数が上限です。')
         return reply(202)
       }
       const request = new AbortController()
       res.once('close',() => { if (!res.writableEnded) request.abort() })
-      if (path === '/api/voice') return reply(200,await speech(text,request.signal),'audio/wav')
+      if (path === '/api/voice') {
+        const selected = body.voice === undefined ? voice : body.voice
+        if (chibiVoices.includes(selected) && !voices.includes(selected)) return reply(503,repair)
+        if (!voices.includes(selected) || selected === 'browser') return reply(400,'音声を確認してください。')
+        try {
+          return reply(200,await speech(text,request.signal,selected),'audio/wav')
+        } catch (error) {
+          if (request.signal.aborted || !chibiVoices.includes(selected) || await hasChibi()) throw error
+          reply(503,repair)
+          disableChibi()
+          announceOutput()
+          return send(controller,{type:'error',message:repair})
+        }
+      }
       if (path === '/api/kit') { await forwardSpeech(text,request.signal); return reply(202) }
       if (path === '/api/airi' || path === '/api/chat' || (apple && path === '/api/apple')) return reply(200,await ask(text,path,request.signal))
       return reply(404)

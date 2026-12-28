@@ -33,6 +33,24 @@ function waitFor(ws, matches, ms = 2500) {
   })
 }
 
+test('only supported voices can be selected or synthesized', async t => {
+  const {connect,url} = await openStudio(t)
+  const control = connect('/control')
+  const initial = await waitFor(control, e => e.type === 'output')
+  assert.equal(initial.voice,process.platform === 'darwin' ? 'kyoko' : 'browser')
+  const error = waitFor(control,e => e.type === 'error')
+  control.sendJSON({type:'voice',value:'unknown'})
+  await error
+  for (const voice of ['install','other','browser',null,{}]) {
+    const res = await fetch(url+'/api/voice',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({voice,text:'こんにちは'})})
+    assert.equal(res.status,400)
+  }
+  const next = waitFor(control,e => e.type === 'say')
+  control.sendJSON({type:'talk',value:{mode:'voice',text:'こんばんは'}})
+  assert.equal((await next).voice,initial.voice)
+})
+
 test('OBS receives state on connect and reconnect, and cannot change it', async t => {
   const {connect} = await openStudio(t)
   const studio = connect('/control')

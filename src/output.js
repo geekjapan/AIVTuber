@@ -25,7 +25,7 @@ function browserVoice(text,signal,started,level) {
   })
 }
 
-export function output(send, captions, notify) {
+export function output(send, captions, notify, speaker) {
   let current
   const audio = audioBus(level => {
     if (current) current.report('level',level)
@@ -37,7 +37,7 @@ export function output(send, captions, notify) {
     audio.stop()
     current = null
   }
-  async function play({id,text,file,expires},nativeVoice,clip) {
+  async function play({id,text,file,expires,voice},clip) {
     stop()
     const abort = new AbortController()
     const {signal} = abort
@@ -49,17 +49,20 @@ export function output(send, captions, notify) {
     try {
       const lines = text.replace(/\s+/gu,' ').match(/.{1,30}/gu)
       const show = line => { if (captions()) report('caption',line) }
-      if (file || nativeVoice) {
+      if (file || voice !== 'browser') {
         await audio.enable()
         signal.throwIfAborted()
         let bytes
         if (file) bytes = await clip.arrayBuffer()
         else {
           const result = await fetch('/api/voice',{method:'POST',headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({text}),signal})
-          if (!result.ok) throw new Error('日本語音声を合成できません。')
+            body:JSON.stringify({text,voice}),signal})
+          if (!result.ok) throw new Error(result.status === 503 ? await result.text() : '日本語音声を合成できません。')
           bytes = await result.arrayBuffer()
+          signal.throwIfAborted()
+          if (speaker) await audio.prepareObs()
         }
+        signal.throwIfAborted()
         await audio.play(bytes,signal,duration => {
           report('start')
           if (file) return

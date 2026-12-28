@@ -168,6 +168,17 @@ export function audioBus(level) {
     mic?.abort()
     mic = null
   }
+  async function playSource(source,onStart) {
+    source.connect(context.destination)
+    playing = source
+    await new Promise(resolve => {
+      source.onended = resolve
+      source.start()
+      onStart()
+    })
+    source.disconnect()
+    if (playing === source) playing = null
+  }
   return {
     enable, endMic, micActive:() => Boolean(mic),
     async beginMic(convert,disconnected) {
@@ -191,6 +202,14 @@ export function audioBus(level) {
         throw error
       }
     },
+    prepareObs() {
+      // CEF drops the start of speech after 2 s of silence (chromiumembedded/cef#3319).
+      const source = context.createConstantSource()
+      const t = context.currentTime
+      source.offset.setValueAtTime(0,t).linearRampToValueAtTime(.0004,t+.016)
+        .setValueAtTime(.0004,t+.126).linearRampToValueAtTime(0,t+.15)
+      return playSource(source,() => source.stop(t+.15))
+    },
     async play(bytes,signal,onStart,expires) {
       const buffer = await context.decodeAudioData(bytes)
       signal.throwIfAborted()
@@ -198,15 +217,7 @@ export function audioBus(level) {
       const source = context.createBufferSource()
       source.buffer = buffer
       source.connect(analyser)
-      source.connect(context.destination)
-      playing = source
-      await new Promise(resolve => {
-        source.onended = resolve
-        source.start()
-        onStart?.(buffer.duration)
-      })
-      source.disconnect()
-      if (playing === source) playing = null
+      return playSource(source,() => onStart?.(buffer.duration))
     },
     stop() { playing?.stop() },
     close() {

@@ -82,3 +82,7 @@
 	path = upstream/Soul2D
 	url = https://github.com/geekjapan/Soul2D.git
 	shallow = true
+[submodule "upstream/chibi-tts"]
+	path = upstream/chibi-tts
+	url = https://github.com/simulacra-inc/chibi-tts.git
+	shallow = true

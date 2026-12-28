@@ -13,7 +13,7 @@ const reactions = [
   [/.+/u,'nod','コメントありがとう。一緒に楽しもうね！']
 ]
 
-export function createTurns({send, play, reset, generate = ask, now = Date.now}) {
+export function createTurns({send, play, reset, getVoice, generate = ask, now = Date.now}) {
   const waiting = []
   let active, timer, paused = false, last = ''
 
@@ -66,7 +66,7 @@ export function createTurns({send, play, reset, generate = ask, now = Date.now})
       }
       turn.phase = '音声を準備中'
       report()
-      play({type:'say',id,text:reply,file:mode === 'file',expires:turn.reaction ? turn.expires : undefined})
+      play({type:'say',id,text:reply,voice:turn.voice,file:mode === 'file',expires:turn.reaction ? turn.expires : undefined})
     } catch {
       if (active === turn) finish('応答を作れませんでした。接続先と設定を確認してください。')
     }
@@ -87,7 +87,7 @@ export function createTurns({send, play, reset, generate = ask, now = Date.now})
       waiting.splice(oldest,1)
       note = '待ちが多いため古いコメントを見送りました。'
     }
-    const turn = {text,source,mode,author,messageId,id:crypto.randomUUID(),abort:new AbortController(),
+    const turn = {text,source,mode,author,messageId,voice:getVoice?.(),id:crypto.randomUUID(),abort:new AbortController(),
       reaction:comment && reactions.find(([pattern]) => pattern.test(text)),expires:comment ? now()+30000 : Infinity}
     if (source === 'manual') waiting.unshift(turn)
     else waiting.push(turn)

@@ -54,6 +54,7 @@ export function livePanel({send,notify,enable,silence}) {
     $('automatic').disabled = !chat && Boolean(busy || program?.kids || !model || model === 'sample' ||
       !managed || !obs.owned || !obs.verified || !obs.connected || !obs.active || obs.reconnecting || !outputReady)
     $('live-message').textContent = obs.uncertain ? 'OBS の状態を確認し、必要なら OBS で送信を停止してください。' :
+      audio.missing ? '「声」で音声データを修復してください。' :
       audio.selected && !audio.ready ? 'OBS の専用音声が切断されました。シーンと音声ソースを確認してください。' : state.message || ''
     $('engine-label').textContent = onAir || obs.owned ? '応答モデル' : 'テストコメント'
     $('open-live').classList.toggle('on-air',onAir)
@@ -95,10 +96,11 @@ export function livePanel({send,notify,enable,silence}) {
   }
   return {
     queue,
-    output({selected,ready}) {
-      audio = {selected,ready}
+    output({selected,ready,voice,voices}) {
+      audio = {selected,ready,missing:!voices.includes(voice)}
       $('output').value = selected ? 'obs' : 'local'
-      $('output').options[1].text = ready ? 'OBS 専用音声' : 'OBS 未接続'
+      $('output').options[1].text = ready ? 'OBS 専用音声' : audio.missing ? '音声を修復' :
+        voice === 'browser' ? 'mio / yamato を選択' : 'OBS 未接続'
       $('output').options[1].disabled = !ready
       transmission()
     },

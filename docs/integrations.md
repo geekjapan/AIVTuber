@@ -2,7 +2,7 @@
 
 スタジオは1つの操作画面で、2D と 3D のどちらにも同じ顔の向き、目の開き、口の開き、表情を渡します。制作ツールとはファイルで、トラッカーや音声アプリとはローカル通信で接続します。Unity や Blender が必要になるのは、それらでモデルを編集するときです。
 
-## 21 件の参照プロジェクト
+## 22 件の参照プロジェクト
 
 リンクは各プロジェクトで参照したコミットです。現在の固定先は [upstream ディレクトリ](../upstream) で確認できます。
 
@@ -29,6 +29,7 @@
 | 19 | [Handcrafted Persona Engine](https://github.com/elevenyellow/handcrafted-persona-engine/tree/a709b18b235c15ec361fb32dafaaa42c2c2af5ac) | Windows の Spout2 映像とスタジオの字幕を OBS で合成 |
 | 20 | [OBS Studio](https://github.com/obsproject/obs-studio/tree/1aa92f2402ef4ef79c867e412a57ddc2f344e276) | 透過映像と専用音声を取り込み、認証付き WebSocket で送出を制御。[YouTube 配信手順](youtube-live.md) |
 | 21 | [Soul2D](https://github.com/geekjapan/Soul2D/tree/00fdc68ff26a20fdc5908442bc543cc75d648ee3) | INX の編集と INP の書き出し。両形式を AIVTuber と OBS の透過出力で直接再生。[検証結果](verification.md#soul2d-から-nijilive-への受け渡し) |
+| 22 | [chibi-tts](https://github.com/simulacra-inc/chibi-tts/tree/3434ee5d6ce0ce844a524ae7e73387c321b34867) | 公式ランタイムで mio と yamato の日本語音声を生成。操作画面または OBS の専用音声で再生 |
 
 ## 2D モデルを作る
 
@@ -137,6 +138,15 @@ npm run osf -- -c 0
 
 秘密値はプロセスに環境変数として渡します。ソース、URL、コマンド履歴には値を残さないでください。
 
+### chibi-tts の音声データ
+
+「トーク」→「声」→「mio・yamato を取得（約10 MB）」を選びます。起動前には `npm run voices` でも同じデータを取得できます。参照用サブモジュールの取得や Python のセットアップは不要です。
+
+[chibi-runtime](https://github.com/simulacra-inc/chibi-runtime) 0.6.0 の一覧に従い、[chibi-tts](https://huggingface.co/simulacra-inc/chibi-tts) と [chibi-yomi](https://huggingface.co/simulacra-inc/chibi-yomi) の int4 モデルと読み辞書を `local/chibi/` に保存します。各ファイルのサイズと SHA-256 を照合します。取得後の音声合成は端末内で行います。文章をモデルの配布先には送りません。
+
+- 取得に失敗した場合はネット接続と保存先の空き容量を確認して再試行します。「要修復」と表示されたら「声」から「音声データの確認・修復」を選びます。検証に通ったファイルは再利用し、不足や破損のあるものだけを取得します。選択中の声が使えなくなると自動応答が止まります。修復後は声を確認して、自動応答を手動で再開します。
+- 日本語の短いセリフを使ってください。読み上げられない文や停止した発話を別の声で再生することはありません。音声ファイルや AITuberKit への転送には「声」の選択は適用されません。
+
 ### VCClient でマイク音声を変換する
 
 [VCClient のサーバー](https://github.com/w-okada/voice-changer/tree/dd771c9311e726b37d066010818245136a13987a/src/apps/vcclient-server) をループバック専用で起動します。操作画面の設定に、現在の `PORT` に合わせたコマンドが表示されます。標準ポートの場合は次のとおりです。
@@ -164,7 +174,7 @@ curl --fail -H 'Content-Type: application/json' \
   -d '{"text":"配信に来てくれてありがとう！"}' http://127.0.0.1:4173/api/say
 ```
 
-上限は500文字です。HTTP 202 は発話待ちへの受付を表します。停止や切断で再生されない場合があります。操作画面や選択中の専用音声が接続されていない場合は 409、待ちが満杯で受け付けられない場合は 429 を返します。
+上限は500文字です。HTTP 202 は発話待ちへの受付を表し、その時点で操作画面の「声」が決まります。停止や切断で再生されない場合があります。操作画面や選択中の専用音声が接続されていない場合は 409、待ちが満杯の場合は 429、選択中の音声データに破損を検出した後は 503 を返します。
 
 ## Windows で Persona Engine を使う
 

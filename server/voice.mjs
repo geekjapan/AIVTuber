@@ -4,12 +4,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { chibiVoices } from './chibi.mjs'
 
 const appleScript = fileURLToPath(new URL('apple.swift',import.meta.url))
+const chibi = fileURLToPath(new URL('chibi.mjs',import.meta.url))
 
-function localCommand(file,args,text,signal) {
+function localCommand(file,args,text,signal,options) {
   return new Promise((resolve,reject) => {
-    const child = execFile(file,args,{signal,timeout:60000,env:{HOME:process.env.HOME,LANG:'ja_JP.UTF-8',PATH:'/usr/bin:/bin'}},
+    const child = execFile(file,args,{signal,timeout:60000,...options,env:{HOME:process.env.HOME,LANG:'ja_JP.UTF-8',PATH:'/usr/bin:/bin'}},
       (error,output) => error ? reject(error) : resolve(output))
     child.stdin.on('error',reject)
     child.stdin.end(text)
@@ -21,8 +23,14 @@ export async function hasAppleModel() {
   return localCommand('/usr/bin/swift',[appleScript,'--check'],'').then(() => true, () => false)
 }
 
-export async function speech(text,signal) {
-  if (process.platform !== 'darwin') throw new Error('macOS voice only')
+export function installVoices() {
+  return localCommand(process.execPath,[chibi,'install'],'')
+}
+
+export async function speech(text,signal,voice = 'kyoko') {
+  if (chibiVoices.includes(voice))
+    return localCommand(process.execPath,[chibi,voice],text,signal,{encoding:'buffer',maxBuffer:10*1024*1024})
+  if (voice !== 'kyoko' || process.platform !== 'darwin') throw new Error('Unsupported voice')
   const dir = await mkdtemp(join(tmpdir(),'aivtuber-'))
   const path = join(dir,'speech.wav')
   try {

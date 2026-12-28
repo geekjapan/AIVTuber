@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 
 const git = (...args) => execFileSync('git', args, {encoding:'utf8'}).trim()
 const pins = git('ls-files', '--stage', 'upstream/').split('\n')
-assert.equal(pins.length, 21, 'Expected exactly 21 upstream gitlinks')
+assert.equal(pins.length, 22, 'Expected exactly 22 upstream gitlinks')
 for (const line of pins) {
   const [mode, sha, stage, path] = line.split(/\s+/)
   assert.equal(mode, '160000')
