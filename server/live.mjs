@@ -100,9 +100,11 @@ export function createLive({send,turns,models,options = {},outputState,url}) {
       if (!result) failures.push('配信枠の状態を再取得してください。')
     }
     if (client !== api) return
-    if (!failures.length && end) service.release()
-    message = failures.join(' ') || (end ? 'YouTube の終了と OBS の停止を確認しました。' :
-      'OBS の送信を停止しました。YouTube の枠は終了していません。')
+    if (failures.length) message = failures.join(' ')
+    else if (program?.state === 'complete') {
+      service.release()
+      message = 'YouTube の終了と OBS の停止を確認しました。'
+    } else message = 'OBS の送信を停止しました。YouTube Studio で配信枠の状態を確認してください。'
   }
   async function refresh(client) {
     const [items,outputs] = await Promise.all([client.broadcasts(),client.streams()])

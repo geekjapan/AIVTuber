@@ -127,6 +127,8 @@ test('YouTube ending independently disarms the chat and refreshes the live label
   assert.equal(state().program.state,'complete')
   await run('stopVideo')
   assert.equal(obs.active,false)
+  assert.equal(state().managed,false)
+  assert.match(state().message,/YouTube の終了と OBS の停止を確認/)
 })
 
 test('each half of shutdown remains operable after the other fails', async t => {
@@ -146,6 +148,8 @@ test('each half of shutdown remains operable after the other fails', async t => 
     await run(side === 'obs' ? 'stopVideo' : 'end')
     assert.equal(obs.active,false)
     assert.equal(state().program.state,'complete')
+    assert.match(state().message,/YouTube の終了と OBS の停止を確認/)
+    assert.equal(state().managed,false)
   }
 })
 
