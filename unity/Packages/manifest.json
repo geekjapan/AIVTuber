@@ -1,0 +1,12 @@
+{
+  "dependencies": {
+    "com.vrmc.gltf": "file:../../upstream/UniVRM/Packages/UniGLTF",
+    "com.vrmc.vrm": "file:../../upstream/UniVRM/Packages/VRM10",
+    "jp.lilxyzw.liltoon": "file:../../upstream/lilToon/Assets/lilToon",
+    "com.unity.ugui": "1.0.0",
+    "com.unity.modules.jsonserialize": "1.0.0",
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.unitywebrequest": "1.0.0",
+    "com.unity.modules.unitywebrequesttexture": "1.0.0"
+  }
+}

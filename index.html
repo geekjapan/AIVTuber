@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>AIVTuber Studio</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/src/style.css">
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="i-brand" viewBox="0 0 40 40"><path d="m3 27 11-22h5l11 22h-8l-5.5-12L11 27Z" fill="currentColor" stroke="none"/><path d="M14 30h12l6-13h6L29 35H12Z" fill="#67efcb" stroke="none"/><path d="M31 2q0 7 7 7-7 0-7 7 0-7-7-7 7 0 7-7Z" fill="#f3ecff" stroke="none"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v8a2 2 0 0 0 2 2"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 7h10m4 0h4M3 17h4m4 0h10"/><circle cx="15" cy="7" r="2.7"/><circle cx="9" cy="17" r="2.7"/></symbol>
+  <symbol id="i-slash" viewBox="0 0 24 24"><path d="M4 4 20 20"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+  <symbol id="i-import" viewBox="0 0 24 24"><path d="M3 15v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3M12 3v12M7 8l5-5 5 5"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4M9 22h6"/></symbol>
+  <symbol id="i-track" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M8 9v2m8-2v2m-7 4q3 3 6 0"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></symbol>
+  <symbol id="i-message" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 3v-3a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z"/><path d="M8 11h.1m4 0h.1m4 0h.1"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M13 3h8v8m0-8L10 14"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M5 9h7.5a6 6 0 1 1 0 12H8M9 4 4 9l5 5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4q0-2 2-1l13 8q1 1 0 2L8 21q-2 1-2-1Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10ZM13 3v7h7M8 14v2m3-4v6m3-4v2"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</svg>
+<header class="top studio">
+  <div class="brand"><svg><use href="#i-brand"/></svg>AIVTuber <span>Studio</span></div>
+  <div class="connection"><i></i><span id="connection" role="status">接続中</span></div>
+  <button id="settings" disabled class="icon" aria-label="外部連携の設定" title="外部連携の設定"><svg><use href="#i-settings"/></svg></button>
+  <button id="copy" class="primary"><svg><use href="#i-copy"/></svg>OBS用URLをコピー</button>
+</header>
+<main id="controls" inert>
+  <section id="preview" data-bg="night" aria-label="プレビュー">
+    <div class="backdrop studio">
+      <svg viewBox="0 0 1000 680" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <pattern id="grid" width="34" height="34" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.15" fill="#ebecff" opacity=".23"/></pattern>
+          <linearGradient id="orb" x1=".12" y1="0" x2=".9" y2=".96"><stop stop-color="#eee1ff"/><stop offset=".5" stop-color="#bca5ff"/><stop offset="1" stop-color="#6ff4d3"/></linearGradient>
+          <path id="spark" fill="currentColor" d="M0 -28Q2 -2 22 0Q2 2 0 28Q-2 2 -22 0Q-2 -2 0 -28"/>
+        </defs>
+        <path fill="url(#grid)" d="M0 0h1000v680H0Z"/>
+        <circle cx="500" cy="356" r="270" fill="url(#orb)" opacity=".14"/>
+        <g fill="none" stroke="url(#orb)">
+          <circle cx="500" cy="356" r="286" opacity=".45"/>
+          <circle cx="500" cy="356" r="293" stroke-dasharray="2 11" stroke-width="2" opacity=".7"/>
+          <ellipse cx="500" cy="356" rx="468" ry="105" transform="rotate(-24 500 356)" opacity=".5"/>
+        </g>
+        <g color="#f1e7ff">
+          <use href="#spark" transform="translate(194 252)"/>
+          <use href="#spark" transform="translate(806 388) scale(.62)"/>
+          <use href="#spark" transform="translate(123 484) scale(.34)"/>
+          <use href="#spark" transform="translate(701 144) scale(.54)"/>
+          <use href="#spark" transform="translate(842 182) scale(.3)"/>
+          <use href="#spark" transform="translate(236 218) scale(.3)"/>
+          <circle cx="91" cy="314" r="3"/><circle cx="873" cy="303" r="4"/>
+        </g>
+        <g color="#a6fce7"><use href="#spark" transform="translate(849 423) scale(1.2)"/><circle cx="193" cy="542" r="6"/><circle cx="798" cy="154" r="5"/></g>
+      </svg>
+    </div>
+    <div id="stage" aria-live="off" aria-busy="true">
+      <div class="viewport"></div>
+      <p></p>
+    </div>
+    <div class="stage-top studio">
+      <span class="tag"><i></i> PREVIEW</span>
+      <button class="icon" id="expand" aria-label="全画面表示" title="全画面表示"><svg><use href="#i-expand"/></svg></button>
+    </div>
+    <div class="stage-bottom studio">
+      <div class="backgrounds" role="group" aria-label="プレビューの背景">
+        <button aria-label="夜空" title="夜空" data-bg="night" aria-pressed="true"></button>
+        <button aria-label="明るい背景" title="明るい背景" data-bg="day" aria-pressed="false"></button>
+        <button aria-label="グリーン" title="グリーン" data-bg="green" aria-pressed="false"></button>
+        <button aria-label="透過の確認" title="透過の確認" data-bg="clear" aria-pressed="false"></button>
+      </div>
+      <a class="stage-link" href="/stage" target="_blank" rel="noopener">透過出力 <svg><use href="#i-external"/></svg></a>
+    </div>
+  </section>
+  <aside class="studio">
+    <section class="avatar-panel">
+      <div class="row"><h2>アバター</h2><button id="reset" class="text-btn" hidden><svg><use href="#i-undo"/></svg>こはくに戻す</button></div>
+      <div class="model">
+        <div class="portrait"></div>
+        <div class="model-info"><strong id="name">こはく</strong><span id="kind">2D · Iki</span></div>
+        <button id="import"><svg><use href="#i-import"/></svg>読込</button>
+      </div>
+      <input id="model" type="file" hidden accept=".iki,.mavatar,.psd,.vrm,.glb">
+      <input id="layers" type="file" hidden multiple accept="image/png">
+      <div class="row scale"><label for="zoom">表示サイズ</label><input id="zoom" type="range" min="60" max="180" step="5" value="100"><output for="zoom" id="percent">100%</output></div>
+    </section>
+    <section>
+      <h2>表情</h2>
+      <div id="expressions" role="group" aria-label="表情"></div>
+    </section>
+    <section class="track">
+      <div class="row"><h2>トラッキング</h2><span id="tracking-status">自動</span></div>
+      <label class="select-box" for="source"><svg><use href="#i-track"/></svg><select id="source" aria-label="顔のトラッキング">
+        <option value="idle">自動モーション</option>
+        <option value="camera">カメラ · MediaPipe</option>
+        <option value="osf">OpenSeeFace · UDP</option>
+        <option value="vmc">VMC · XR Animator / VMagicMirror</option>
+      </select></label>
+      <div class="row mic-row"><label for="mic"><svg><use href="#i-mic"/></svg>マイクで口パク</label><button id="mic" class="toggle" role="switch" aria-checked="false" aria-label="マイクで口パク"></button></div>
+      <div class="level" aria-label="音声レベル" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
+    </section>
+  </aside>
+  <section class="voice studio">
+    <div class="row">
+      <h2><svg><use href="#i-message"/></svg>トーク</h2>
+      <select id="mode" aria-label="応答方法"><option value="voice">セリフを読む</option></select>
+      <label class="captions"><input type="checkbox" id="captions" checked>字幕</label>
+    </div>
+    <form id="speak">
+      <textarea id="text" maxlength="500" rows="2" aria-label="話す内容" placeholder="話したいセリフを入力">こんにちは、こはくです。配信に来てくれてありがとう！</textarea>
+      <button id="audio" type="button" class="icon" title="音声ファイルを再生" aria-label="音声ファイルを再生"><svg><use href="#i-file"/></svg></button>
+      <input id="clip" type="file" accept="audio/*" hidden>
+      <button class="primary" id="play"><svg><use href="#i-play"/></svg><span>話す</span></button>
+    </form>
+  </section>
+</main>
+<footer class="studio"><span id="viewers">透過出力 0 件</span><span id="voice-engine"></span></footer>
+<dialog id="tools">
+  <div class="row"><h2>外部連携と出力</h2><button class="icon" aria-label="閉じる" id="close"><svg><use href="#i-close"/></svg></button></div>
+  <section>
+    <h3>OBS ブラウザソース</h3>
+    <p>映像は透過ページ、音声は操作画面から出ます。OBSで操作画面のアプリ音声も取り込んでください。</p>
+    <input readonly id="overlay-url" aria-label="透過ページURL">
+  </section>
+  <section>
+    <h3>2Dアバターの制作</h3>
+    <p>同じサイズの透過PNGを選択します。基本の4枚は face.png、eye_L.png、eye_R.png、mouth.png です。</p>
+    <div class="actions"><button id="rig">PNGからリギング</button><button id="save">.iki を保存</button></div>
+  </section>
+  <section>
+    <div class="row"><h3>VTube Studio に送信</h3><button id="vts" role="switch" class="toggle" aria-checked="false" aria-label="VTube Studio に送信"></button></div>
+    <p>Plugin API を有効にして接続を許可します。認証情報は接続中だけ保持します。</p>
+    <div class="row"><h3>VCClient でマイク音声を変換</h3><button id="vc" role="switch" class="toggle" aria-checked="false" aria-label="VCClient でマイク音声を変換"></button></div>
+    <p>入出力を ws にしてからマイクをオンにしてください。音声を再生するのでヘッドホンを使用してください。</p>
+  </section>
+  <p id="help"></p>
+</dialog>
+<div id="notice" role="status" class="studio" hidden></div>
+</body>
+</html>

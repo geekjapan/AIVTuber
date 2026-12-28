@@ -1,0 +1,214 @@
+import { createServer } from 'node:http'
+import { buffer } from 'node:stream/consumers'
+import { once } from 'node:events'
+import { readFile, access } from 'node:fs/promises'
+import { extname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { WebSocketServer, WebSocket } from 'ws'
+import { expressions, formats, sources, pose } from '../src/pose.js'
+import { listenTracker, ports } from './tracking.mjs'
+import { speech, ask, forwardSpeech, hasAppleModel } from './voice.mjs'
+
+const root = fileURLToPath(new URL('../',import.meta.url))
+const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css',
+  '.svg':'image/svg+xml','.wasm':'application/wasm','.woff2':'font/woff2'}
+const camera = resolve(root,'upstream/mesh-avatar-studio/vendor/mediapipe/face_landmarker.task')
+
+function staticFile(path) {
+  if (path === '/' || path === '/stage') return resolve(root,'dist/index.html')
+  if (/^\/assets\/[\w.-]+\.(js|css|svg|woff2|wasm)$/.test(path)) return resolve(root,'dist'+path)
+  if (path === '/vision/face.task') return camera
+  if (/^\/vision\/vision_wasm_(nosimd_)?internal\.(js|wasm)$/.test(path))
+    return resolve(root,'node_modules/@mediapipe/tasks-vision/wasm',path.split('/').pop())
+}
+
+async function messageBody(req) {
+  if (req.headers['content-type']?.split(';')[0] !== 'application/json') return null
+  const chunks = []
+  let bytes = 0
+  for await (const chunk of req) {
+    bytes += chunk.length
+    if (bytes > 8192) return null
+    chunks.push(chunk)
+  }
+  const value = JSON.parse(Buffer.concat(chunks).toString())
+  const text = typeof value?.text === 'string' && value.text.trim()
+  return text && text.length <= 500 ? text : null
+}
+
+function send(ws, event) {
+  if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(event))
+}
+
+export async function startStudio(port) {
+  const clients = new WebSocketServer({noServer:true, maxPayload:8192})
+  let controller, tracker, asset, poseTimer, levelTimer, url
+  const scene = {type:'scene', source:'idle', expression:'neutral', zoom:1,
+    model:null, caption:'', level:0, pose:null, viewers:0}
+  const apple = await hasAppleModel()
+  const hasCamera = await access(camera).then(() => true, () => false)
+
+  function publish() {
+    for (const client of clients.clients) {
+      if (client.bufferedAmount > 256 * 1024) client.terminate()
+      else send(client, scene)
+    }
+  }
+  function receivePose(frame) {
+    scene.pose = frame
+    clearTimeout(poseTimer)
+    poseTimer = setTimeout(() => { scene.pose = null; publish() }, 750)
+    publish()
+  }
+  function setSource(source) {
+    clearTimeout(poseTimer)
+    tracker?.close()
+    tracker = null
+    scene.pose = null
+    scene.source = source
+    if (Object.hasOwn(ports,source)) {
+      const socket = listenTracker(source, frame => {
+        if (tracker === socket) receivePose(frame)
+      }, () => {
+        if (tracker !== socket) return
+        send(controller,{type:'error',message:`UDP ${ports[source]} を開けません。ほかのアプリの使用状況を確認してください。`})
+        setSource('idle')
+        publish()
+      })
+      tracker = socket
+      socket.once('listening', publish)
+    } else publish()
+  }
+  function control(data, binary) {
+    if (binary) throw new Error()
+    const {type,value} = JSON.parse(data.toString())
+    if (type === 'source' && sources.includes(value)) return setSource(value)
+    if (type === 'pose' && scene.source === 'camera') {
+      const frame = pose(value)
+      if (!frame) throw new Error()
+      return receivePose(frame)
+    }
+    if (type === 'expression' && expressions.includes(value)) scene.expression = value
+    else if (type === 'zoom' && Number.isFinite(value) && value >= .6 && value <= 1.8) scene.zoom = value
+    else if (type === 'caption' && typeof value === 'string' && value.length <= 500) scene.caption = value
+    else if (type === 'level' && Number.isFinite(value) && value >= 0 && value <= 1) {
+      scene.level = value
+      clearTimeout(levelTimer)
+      if (value) levelTimer = setTimeout(() => { scene.level = 0; publish() }, 600)
+    } else if (type === 'resetModel') {
+      asset = null
+      scene.model = null
+      scene.zoom = 1
+    } else throw new Error()
+    publish()
+  }
+  clients.on('connection',(client,req) => {
+    client.on('error', () => client.terminate())
+    if (req.url === '/control') {
+      if (controller) return client.close(1008,'Studio already open')
+      controller = client
+      client.session = crypto.randomUUID()
+      send(controller,{type:'ready',session:client.session,apple,camera:hasCamera, nativeVoice:process.platform === 'darwin',
+        airi:process.env.AIRI === '1', kit:Boolean(process.env.AITUBER_KEY && process.env.AITUBER_RECEIVER),
+        llm:Boolean(process.env.LOCAL_MODEL)})
+      client.on('message',(data,binary) => {
+        try { control(data,binary) }
+        catch { send(client,{type:'error', message:'操作の形式または値が正しくありません。'}) }
+      })
+      client.on('close',() => {
+        controller = null
+        clearTimeout(levelTimer)
+        scene.level = 0
+        scene.caption = ''
+        setSource('idle')
+      })
+    } else {
+      scene.viewers++
+      client.on('message',() => client.close(1008,'Read only'))
+      client.on('close',() => { scene.viewers--; publish() })
+    }
+    publish()
+  })
+
+  function local(req) {
+    return 'http://' + req.headers.host === url && (!req.headers.origin || req.headers.origin === url)
+  }
+  const http = createServer(async (req,res) => {
+    res.setHeader('Cache-Control','no-store')
+    res.setHeader('Cross-Origin-Resource-Policy','same-origin')
+    res.setHeader('X-Content-Type-Options','nosniff')
+    res.setHeader('Content-Security-Policy',`default-src 'self'; frame-ancestors 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' ${url.replace('http:','ws:')} data: blob: ws://127.0.0.1:8001 ws://127.0.0.1:18888; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; media-src 'self' blob:`)
+    const reply = (status, body, type='text/plain; charset=utf-8') => {
+      res.writeHead(status,{'Content-Type':type}).end(body)
+    }
+    if (!local(req)) return reply(403)
+    const path = req.url.split('?')[0]
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      if (asset && path === '/avatar/'+scene.model.id) return reply(200,asset,'application/octet-stream')
+      const file = staticFile(path)
+      if (!file) return reply(404)
+      try {
+        const data = await readFile(file)
+        const body = path === '/stage' ? data.toString().replace('<html ', '<html class="overlay" ') : data
+        return reply(200,body,mime[extname(file)] ?? 'application/octet-stream')
+      } catch { return reply(404) }
+    }
+    if (req.method !== 'POST') return reply(405)
+    if (path.startsWith('/api/avatar/')) {
+      const owner = controller
+      if (!owner || req.headers['x-studio'] !== owner.session) return reply(403)
+      const format = path.slice('/api/avatar/'.length)
+      const size = Number(req.headers['content-length'])
+      if (!formats.includes(format) || !Number.isInteger(size) || size < 10) return reply(400)
+      if (size > 64*1024*1024) return reply(413)
+      const bytes = await buffer(req).catch(() => null)
+      if (bytes?.length !== size) return reply(400)
+      if (owner !== controller || owner.readyState !== WebSocket.OPEN) return reply(409)
+      asset = bytes
+      scene.model = {format, id:crypto.randomUUID()}
+      scene.zoom = 1
+      publish()
+      return reply(200,scene.model.id)
+    }
+    const text = await messageBody(req).catch(() => null)
+    if (!text) return reply(400,'1〜500文字のテキストを入力してください。')
+    try {
+      if (path === '/api/say') {
+        if (!controller) return reply(409,'操作画面を開いてください。')
+        send(controller,{type:'say', text})
+        return reply(202)
+      }
+      if (path === '/api/voice') return reply(200,await speech(text),'audio/wav')
+      if (path === '/api/kit') { await forwardSpeech(text); return reply(202) }
+      if (path === '/api/airi' || path === '/api/chat' || (apple && path === '/api/apple')) return reply(200,await ask(text,path))
+      return reply(404)
+    } catch {
+      return reply(502,'接続先の起動状態と設定を確認してください。')
+    }
+  })
+  http.on('upgrade',(req,socket,head) => {
+    if (!local(req) || req.headers.origin !== url || !['/control','/watch'].includes(req.url)) return socket.destroy()
+    clients.handleUpgrade(req,socket,head,ws => clients.emit('connection',ws,req))
+  })
+  http.listen(port,'127.0.0.1')
+  await once(http,'listening')
+  url = 'http://127.0.0.1:' + http.address().port
+  return {
+    url,
+    close() {
+      clearTimeout(levelTimer)
+      clearTimeout(poseTimer)
+      tracker?.close()
+      tracker = null
+      for (const ws of clients.clients) ws.terminate()
+      clients.close()
+      http.closeAllConnections()
+      return new Promise(resolve => http.close(resolve))
+    }
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const studio = await startStudio(Number(process.env.PORT || 4173))
+  console.log('AIVTuber  ' + studio.url + '\nOBS       ' + studio.url + '/stage')
+}

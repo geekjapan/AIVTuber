@@ -1,0 +1,86 @@
+import { execFile } from 'node:child_process'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const appleScript = fileURLToPath(new URL('apple.swift',import.meta.url))
+
+function localCommand(file,args,text) {
+  return new Promise((resolve,reject) => {
+    const child = execFile(file,args,{timeout:60000,env:{HOME:process.env.HOME,LANG:'ja_JP.UTF-8',PATH:'/usr/bin:/bin'}},
+      (error,output) => error ? reject(error) : resolve(output))
+    child.stdin.on('error',reject)
+    child.stdin.end(text)
+  })
+}
+
+export async function hasAppleModel() {
+  if (process.platform !== 'darwin' || !['/Applications/Xcode.app','/Library/Developer/CommandLineTools'].some(existsSync)) return false
+  return localCommand('/usr/bin/swift',[appleScript,'--check'],'').then(() => true, () => false)
+}
+
+export async function speech(text) {
+  if (process.platform !== 'darwin') throw new Error('macOS voice only')
+  const dir = await mkdtemp(join(tmpdir(),'aivtuber-'))
+  const path = join(dir,'speech.wav')
+  try {
+    await localCommand('/usr/bin/say',
+      ['-v','Kyoko','-o',path,'--file-format=WAVE','--data-format=LEI16@24000'],text.replaceAll('[[',''))
+    return await readFile(path)
+  } finally {
+    await rm(dir,{recursive:true,force:true})
+  }
+}
+
+export async function forwardSpeech(text) {
+  const {AITUBER_KEY, AITUBER_RECEIVER} = process.env
+  if (!AITUBER_KEY || !AITUBER_RECEIVER) throw new Error('Set AITuberKit receiver')
+  const url = new URL('http://127.0.0.1:3000/api/v1/speak')
+  url.searchParams.set('receiverId',AITUBER_RECEIVER)
+  const result = await fetch(url,{method:'POST', redirect:'error', signal:AbortSignal.timeout(5000),
+    headers:{Authorization:'Bearer '+AITUBER_KEY, 'Content-Type':'application/json'},
+    body:JSON.stringify({text})})
+  if (result.status !== 202) throw new Error('Speech not queued')
+}
+
+async function airi(text) {
+  const {Client} = await import('@proj-airi/server-sdk')
+  const client = new Client({name:'aivtuber', url:'ws://127.0.0.1:6121/ws',
+    token:process.env.AIRI_TOKEN, autoConnect:false, autoReconnect:false})
+  const requestId = crypto.randomUUID()
+  const signal = AbortSignal.timeout(60000)
+  try {
+    return await new Promise((resolve,reject) => {
+      signal.addEventListener('abort',() => reject(signal.reason),{once:true})
+      client.onEvent('output:gen-ai:chat:complete',({data}) => {
+        if (data['gen-ai:chat']?.input?.data?.requestId !== requestId) return
+        resolve(typeof data.message === 'string' ? data.message : data.message?.content)
+      })
+      client.connect().then(() => client.sendOrThrow({type:'input:text',data:{text,requestId}})).catch(reject)
+    })
+  } finally {
+    client.close()
+  }
+}
+
+export async function ask(text, path) {
+  let answer
+  if (path === '/api/apple') answer = await localCommand('/usr/bin/swift',[appleScript],text)
+  if (path === '/api/airi' && process.env.AIRI === '1') answer = await airi(text)
+  if (path === '/api/chat' && process.env.LOCAL_MODEL) {
+    const port = Number(process.env.LOCAL_MODEL_PORT || 11434)
+    const res = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`,{
+      method:'POST', signal:AbortSignal.timeout(90000), redirect:'error',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:process.env.LOCAL_MODEL, max_tokens:160, stream:false, messages:[
+        {role:'system', content:'あなたは配信者のこはくです。視聴者のコメントに短く自然な日本語で答えてください。'},
+        {role:'user',content:text}
+      ]})
+    })
+    if (res.ok) answer = (await res.json()).choices?.[0]?.message?.content
+  }
+  if (typeof answer !== 'string' || !answer.trim()) throw new Error('No reply')
+  return answer.trim().slice(0,500)
+}
