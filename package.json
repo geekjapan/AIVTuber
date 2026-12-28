@@ -12,6 +12,7 @@
     "serve": "node server/main.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node tests/browser.mjs",
+    "test:nijilive": "node tests/nijilive.mjs",
     "test:live": "node tests/live-browser.mjs && node tests/broadcast-browser.mjs",
     "check:upstream": "node tools/check-upstream.mjs",
     "camera": "git submodule update --init --depth=1 -- upstream/mesh-avatar-studio",

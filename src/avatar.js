@@ -51,6 +51,10 @@ async function renderer(container,format,bytes) {
   const canvas = document.createElement('canvas')
   container.append(canvas)
   if (format === 'iki') return iki(canvas,bytes)
+  if (format === 'inx' || format === 'inp') {
+    const { nijilive } = await import('./nijilive.js')
+    return nijilive(canvas,format,bytes)
+  }
   if (format === 'mavatar') {
     const { loadMeshAvatar } = await import('mesh-avatar')
     const avatar = await loadMeshAvatar(canvas,bytes)
@@ -103,7 +107,10 @@ export function createStage(host, report) {
 
   async function replace(model, ticket, retry = true) {
     let next
-    if (pending && pending.format === model?.format) {
+    if (model && model.id === active?.id && active.failed) {
+      next = await prepare(active.format,active.bytes)
+      next.recovered = true
+    } else if (pending && pending.format === model?.format) {
       next = pending
       pending = null
     } else if (model) {
@@ -129,9 +136,26 @@ export function createStage(host, report) {
     host.setAttribute('aria-busy','false')
   }
 
+  function load(model) {
+    host.setAttribute('aria-busy','true')
+    const ticket = ++serial
+    replace(model,ticket).catch(error => {
+      if (serial !== ticket) return
+      host.setAttribute('aria-busy','false')
+      report(error.message)
+    })
+  }
+
   function frame(time) {
-    if (active) active.engine.draw(samplePose(scene,Date.now()/1000),time)
     requestAnimationFrame(frame)
+    if (!active || active.failed) return
+    try {
+      active.engine.draw(samplePose(scene,Date.now()/1000),time)
+    } catch (error) {
+      active.failed = true
+      if (active.id && active.id === revision && !active.recovered) load(scene.model)
+      else report(error.message)
+    }
   }
   requestAnimationFrame(frame)
 
@@ -143,22 +167,17 @@ export function createStage(host, report) {
       const id = snapshot.model?.id ?? null
       if (revision === id) return
       revision = id
-      host.setAttribute('aria-busy','true')
-      const ticket = ++serial
-      replace(snapshot.model,ticket).catch(error => {
-        if (serial !== ticket) return
-        host.setAttribute('aria-busy','false')
-        report(error.message)
-      })
+      load(snapshot.model)
     },
     async prepare(format,bytes) {
       pending = await prepare(format,bytes)
+      return pending.engine.notice
     },
     disconnect() {
       serial++
       scene = {...scene,gesture:null,level:0,pose:null,caption:''}
       caption.textContent = ''
-      revision = active?.id
+      revision = active?.failed ? undefined : active?.id
       host.setAttribute('aria-busy','false')
     },
     discard() {

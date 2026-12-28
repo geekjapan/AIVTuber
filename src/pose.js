@@ -1,7 +1,7 @@
 export const neutral = { yaw:0, pitch:0, roll:0, left:1, right:1, mouth:0 }
 export const expressions = ['neutral', 'smile', 'wink', 'surprised', 'sad']
 export const sources = ['idle','camera','osf','vmc']
-export const formats = ['iki','mavatar','psd','vrm','glb']
+export const formats = ['iki','mavatar','psd','inx','inp','vrm','glb']
 export const clamp = (n, min = 0, max = 1) => Math.min(max, Math.max(min, n))
 
 export function pose(input) {

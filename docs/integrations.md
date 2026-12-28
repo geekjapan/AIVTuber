@@ -28,7 +28,7 @@
 | 18 | [Voice Changer](https://github.com/w-okada/voice-changer/tree/dd771c9311e726b37d066010818245136a13987a) | VCClient の WebSocket 経由でマイク音声を変換し、変換後の音量で口を駆動 |
 | 19 | [Handcrafted Persona Engine](https://github.com/elevenyellow/handcrafted-persona-engine/tree/a709b18b235c15ec361fb32dafaaa42c2c2af5ac) | Windows の Spout2 映像とスタジオの字幕を OBS で合成 |
 | 20 | [OBS Studio](https://github.com/obsproject/obs-studio/tree/1aa92f2402ef4ef79c867e412a57ddc2f344e276) | 透過映像と専用音声を取り込み、認証付き WebSocket で送出を制御。[YouTube 配信手順](youtube-live.md) |
-| 21 | [Soul2D](https://github.com/geekjapan/Soul2D/tree/00fdc68ff26a20fdc5908442bc543cc75d648ee3) | 2D モデルの編集と書き出しの参照先。[nijilive での INX・INP の読み込みと描画](verification.md#soul2d-から-nijilive-への受け渡し)。スタジオでの直接再生は未対応 |
+| 21 | [Soul2D](https://github.com/geekjapan/Soul2D/tree/00fdc68ff26a20fdc5908442bc543cc75d648ee3) | INX の編集と INP の書き出し。両形式を AIVTuber と OBS の透過出力で直接再生。[検証結果](verification.md#soul2d-から-nijilive-への受け渡し) |
 
 ## 2D モデルを作る
 
@@ -37,6 +37,20 @@
 - 基本は `face.png`、`eye_L.png`、`eye_R.png`、`mouth.png` の4枚です。左右はキャラクター本人から見た方向です。
 - 例えば `iris_L.png`、`iris_R.png`、`brow_L.png`、`brow_R.png`、`hair_front.png`、`hair_back.png`、`body.png` を追加できます。
 - `.iki` はテクスチャを内包するファイルを使います。PSD を直接開く場合は Still2Rig で処理したモデルが対象です。
+
+### Soul2D で作ったモデルを開く
+
+「読込」で編集用の [kohaku.inx](../examples/kohaku.inx) または、そこから Soul2D で書き出した [kohaku.inp](../examples/kohaku.inp) を選びます。AIVTuber は同梱の [nicxlive](../vendor/nicxlive/README.md) を使い、操作画面と OBS のブラウザソースで同じモデルを描画します。モデルの再変換や外部アプリの起動は不要です。
+
+| 入力 | モデル内のパラメータ名 | 「こはく」で使う範囲 |
+| --- | --- | --- |
+| 口の開き | `ParamMouthOpenY` | 閉じた状態の 0 から全開の 1 |
+| 本人から見た左目、右目 | `ParamEyeLOpen`、`ParamEyeROpen` | 閉じた状態の 0 から開いた状態の 1 |
+| 顔の左右、上下、首かしげ | `ParamAngleX`、`ParamAngleY`、`ParamAngleZ` | それぞれ −30〜30 度、正面は 0 |
+
+名前が一致する 1 軸のパラメータだけを動かします。口と目はモデルの最小値から最大値、顔の角度は既定値を中心に左右の範囲に合わせます。対応するパラメータが一つもない場合、操作画面に「表示のみ」と出ます。音声による口パクは音量に連動します。リグが母音別の口形を持っていても自動で使い分けません。
+
+対象は nijilive 用のモデルで、画像は埋め込みの PNG または対応する TGA、最大 512 枠、合計 67,108,864 画素までです。1 辺の長さは端末の WebGL 2 の上限にも従います。拡張子が同じ Inochi2D の全モデルや、複合パラメータ、独自ノードの再現性は未確認です。本番前に「自動モーション」「通常」で、声、まばたき、明暗の違う背景での輪郭を録画して確認してください。
 
 ### 立ち絵を分割する
 

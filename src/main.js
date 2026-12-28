@@ -9,7 +9,8 @@ const $ = id => document.getElementById(id)
 const speaker = location.pathname === '/audio'
 const overlay = location.pathname === '/stage' || speaker
 const url = location.origin + '/stage'
-const names = {iki:'2D · Iki',mavatar:'2D · Mesh Avatar',psd:'2D · Still2Rig',vrm:'3D · VRM',glb:'3D · TalkingHead'}
+const names = {iki:'2D · Iki',mavatar:'2D · Mesh Avatar',psd:'2D · Still2Rig',
+  inx:'2D · nijilive INX',inp:'2D · nijilive INP',vrm:'3D · VRM',glb:'3D · TalkingHead'}
 const modes = {apple:'Apple で応答',chat:'ローカルAIで応答',airi:'AIRI で応答',kit:'AITuberKit に送る'}
 let socket, scene, capabilities, noticeTimer, stopCamera, stopVts, busy, currentId, filename, clip
 const captionsOnly = overlay && new URLSearchParams(location.search).has('captions')
@@ -144,11 +145,11 @@ function stopDevices() {
 }
 
 async function importAvatar(format,bytes,name) {
-  if (!formats.includes(format)) throw new Error('対応形式は .iki、.mavatar、.psd、.vrm、.glb です。')
+  if (!formats.includes(format)) throw new Error('対応形式は .'+formats.join('、.')+' です。')
   if (!bytes.byteLength || bytes.byteLength > 64*1024*1024) throw new Error('モデルは64 MBまでです。')
   const owner = capabilities
   if (!owner) throw new Error('操作画面に接続してください。')
-  await stage.prepare(format,bytes)
+  const notice = await stage.prepare(format,bytes)
   try {
     if (owner !== capabilities) throw new Error()
     const response = await fetch('/api/avatar/'+format,{
@@ -157,6 +158,7 @@ async function importAvatar(format,bytes,name) {
     if (!response.ok || !(await response.text())) throw new Error()
     filename = name
     $('name').textContent = name
+    if (notice) notify(notice)
   } catch {
     stage.discard()
     throw new Error('転送できませんでした。再接続してからお試しください。')

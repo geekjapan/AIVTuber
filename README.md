@@ -34,7 +34,7 @@ npm start
 
 | 用途 | 操作 |
 | --- | --- |
-| 2D のモデルを開く | 「読込」から Iki の `.iki`、Mesh Avatar の `.mavatar`、Still2Rig 用の `.psd` を選びます。 |
+| 2D のモデルを開く | 「読込」から Iki の `.iki`、Mesh Avatar の `.mavatar`、Still2Rig 用の `.psd`、nijilive 用の `.inx` / `.inp` を選びます。 |
 | 透過 PNG から作る | 右上の設定から「PNGからリギング」を開き、同じキャンバスサイズの `face.png`、`eye_L.png`、`eye_R.png`、`mouth.png` などを一緒に選択します。「.iki を保存」で書き出せます。 |
 | 3D に切り替える | 「読込」で VRM 0.x / 1.0 または TalkingHead 対応の GLB を選びます。テクスチャはファイル内に埋め込んでください。 |
 | 顔を追跡する | サーバーを止めて `npm run camera`、続けて `npm start` を実行し、「カメラ · MediaPipe」を選びます。OpenSeeFace と VMC の入力にも対応します。 |
@@ -42,6 +42,14 @@ npm start
 | AI に返事をさせる | 端末で利用可能な応答方法を「トーク」から選びます。Apple の端末内モデル、ローカルの OpenAI 互換サーバー、AIRI に対応します。 |
 
 macOS では日本語音声 Kyoko と音声波形を使います。他の OS ではブラウザのローカル日本語音声を使い、口の動きは発話中の近似です。対応音声がない端末では、音声ファイルかマイク入力を使えます。
+
+### リグ付きの「こはく」を試す
+
+1. 「読込」で [examples/kohaku.inp](examples/kohaku.inp) を選びます。編集用の [examples/kohaku.inx](examples/kohaku.inx) も同じ操作で開けます。
+2. トラッキングを「自動モーション」、表情を「通常」にすると、自然に顔を動かしてまばたきします。「ウインク」を試したら「通常」に戻し、セリフを入力して「話す」を押します。音量に合わせた口の開閉は[透過出力](http://127.0.0.1:4173/stage)でも確認できます。
+3. OBS で確認する場合は専用シーンを読み込み、「OBS 専用音声」を選んでローカル録画します。配信パネルでテストコメントを入力すると、返答に合わせて会釈や首かしげも確認できます。
+
+モデルはサーバーのメモリ上にあります。「こはくに戻す」で標準の Iki 版に戻ります。[リグのパラメータと対応範囲](docs/integrations.md#soul2d-で作ったモデルを開く)も参照してください。
 
 ## 接続とデータの扱い
 
@@ -52,15 +60,16 @@ macOS では日本語音声 Kyoko と音声波形を使います。他の OS で
 
 ## 制作ツールと検証
 
-21 件の参照プロジェクトを Git サブモジュールで固定しています。通常起動では npm からランタイムだけを取得します。[参照先と連携手順](docs/integrations.md) には、Blender でサンプル VRM を作る方法や、動きを Live2D のモーションとして保存する方法があります。
+21 件の参照プロジェクトを Git サブモジュールで固定しています。通常起動には npm の依存パッケージと同梱の [nicxlive](vendor/nicxlive/README.md) を使います。[参照先と連携手順](docs/integrations.md) には、Blender でサンプル VRM を作る方法や、動きを Live2D のモーションとして保存する方法があります。
 
-[Soul2D](https://github.com/geekjapan/Soul2D) は 2D モデル制作と INP 書き出しの参照先です。AIVTuber での INX・INP の直接再生は未対応です。[nijilive での読み込み・描画試験](docs/verification.md#soul2d-から-nijilive-への受け渡し) に確認結果をまとめています。
+[Soul2D](https://github.com/geekjapan/Soul2D) で書き出した「こはく」の[読み込み、直接再生、OBS 録画での検証結果](docs/verification.md#soul2d-から-nijilive-への受け渡し)を公開しています。
 
 ```sh
 npm run build
 npm test
 npx playwright install chromium
 npm run test:browser
+npm run test:nijilive
 npm run test:live
 ```
 
