@@ -36,7 +36,18 @@ export function samplePose(scene, t) {
   }
   const p = {...current, mouth:Math.max(current.mouth, scene.level), smile:0, brow:0,
     breath:(Math.sin(t * 1.8) + 1) / 2}
-  switch (scene.expression) {
+  let expression = scene.expression
+  if (scene.gesture && !scene.pose && expression === 'neutral') {
+    const {name,start} = scene.gesture
+    const time = t - start
+    if (time >= 0 && time < 2) {
+      const arc = Math.sin(Math.PI * Math.min(1,time/(name === 'bow' ? 1.6 : 1.1))) ** 2
+      if (name === 'tilt') p.roll += arc * 13
+      else p.pitch -= arc * (name === 'bow' ? 19 : 11)
+      if (name === 'greet' || name === 'bow') expression = 'smile'
+    }
+  }
+  switch (expression) {
     case 'smile': p.smile = 1; p.left *= .58; p.right *= .58; p.brow = .4; break
     case 'wink': p.left = 0; p.roll += 8; p.smile = 1; break
     case 'surprised': p.brow = 1; p.mouth = Math.max(p.mouth,.65); p.pitch += 5; break

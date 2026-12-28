@@ -156,6 +156,8 @@ export function createStage(host, report) {
     },
     disconnect() {
       serial++
+      scene = {...scene,gesture:null,level:0,pose:null,caption:''}
+      caption.textContent = ''
       revision = active?.id
       host.setAttribute('aria-busy','false')
     },

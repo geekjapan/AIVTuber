@@ -169,7 +169,7 @@ export function audioBus(level) {
     mic = null
   }
   return {
-    enable, endMic,
+    enable, endMic, micActive:() => Boolean(mic),
     async beginMic(convert,disconnected) {
       mic = new AbortController()
       const {signal} = mic
@@ -191,9 +191,10 @@ export function audioBus(level) {
         throw error
       }
     },
-    async play(bytes,signal,onStart) {
+    async play(bytes,signal,onStart,expires) {
       const buffer = await context.decodeAudioData(bytes)
       signal.throwIfAborted()
+      if (Date.now() >= expires) throw new Error('コメントの待ち時間を超えました。')
       const source = context.createBufferSource()
       source.buffer = buffer
       source.connect(analyser)

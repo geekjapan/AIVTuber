@@ -30,6 +30,9 @@
 <header class="top studio">
   <div class="brand"><svg><use href="#i-brand"/></svg>AIVTuber <span>Studio</span></div>
   <div class="connection"><i></i><span id="connection" role="status">接続中</span></div>
+  <button id="open-live" disabled aria-controls="live" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M8 7a6 6 0 0 0 0 10m8-10a6 6 0 0 1 0 10M5 4a10 10 0 0 0 0 16M19 4a10 10 0 0 1 0 16"/></svg><span>配信</span>
+  </button>
   <button id="settings" disabled class="icon" aria-label="外部連携の設定" title="外部連携の設定"><svg><use href="#i-settings"/></svg></button>
   <button id="copy" class="primary"><svg><use href="#i-copy"/></svg>OBS用URLをコピー</button>
 </header>
@@ -79,7 +82,7 @@
       <a class="stage-link" href="/stage" target="_blank" rel="noopener">透過出力 <svg><use href="#i-external"/></svg></a>
     </div>
   </section>
-  <aside class="studio">
+  <aside id="avatar-controls" class="studio">
     <section class="avatar-panel">
       <div class="row"><h2>アバター</h2><button id="reset" class="text-btn" hidden><svg><use href="#i-undo"/></svg>こはくに戻す</button></div>
       <div class="model">
@@ -107,6 +110,60 @@
       <div class="level" aria-label="音声レベル" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
     </section>
   </aside>
+  <aside class="studio" id="live" aria-label="配信パネル" hidden>
+    <section>
+      <div class="row"><h2>YouTube Live</h2><button class="text-btn" id="back">アバター設定</button></div>
+      <div class="row status-line"><span id="broadcast-state">ローカル練習</span><button id="prepare">配信準備</button></div>
+      <p id="selected" hidden></p>
+      <div class="row output-row">
+        <span id="obs-status">OBS 未確認</span>
+        <button id="check-obs" class="text-btn">OBS を確認</button>
+      </div>
+      <div class="row output-row">
+        <label for="output">音声出力</label>
+        <select id="output"><option value="local">この画面</option><option value="obs" disabled>OBS 未接続</option></select>
+      </div>
+      <div id="transmission" hidden>
+        <a id="monitor-link" target="_blank" rel="noopener noreferrer" href="https://studio.youtube.com/">YouTube Studio で確認 ↗</a>
+        <div class="actions">
+          <button id="send-preview">プレビュー送信</button>
+          <button id="go-live" class="primary">配信開始</button>
+          <button id="end-live">配信終了</button>
+          <button id="stop-video">OBS 送信停止</button>
+          <button id="cancel-preview">準備を中断</button>
+        </div>
+      </div>
+      <div class="row"><label for="engine" id="engine-label">テストコメント</label><select id="engine" aria-label="コメントへの応答方法"></select></div>
+      <div id="practice-box">
+        <form id="practice">
+          <input id="practice-text" value="初見です！" maxlength="160" required>
+          <button class="primary">試す</button>
+        </form>
+        <p class="hint">配信せず、声と動作を確認できます。</p>
+      </div>
+      <div id="chat-controls" hidden>
+        <div class="actions">
+          <button id="automatic" class="primary">自動応答を開始</button>
+          <button id="pause" hidden>一時停止</button>
+        </div>
+        <p id="chat-state" class="hint" role="status"></p>
+      </div>
+      <p id="live-message" class="hint" role="status"></p>
+      <p id="motion-note" class="hint" hidden>手動表情と顔追跡を優先しています。自動リアクションには表情を「通常」、トラッキングを「自動モーション」にします。</p>
+    </section>
+    <section class="queue">
+      <div class="row"><h2>コメント</h2><span id="waiting">待ち 0 件</span></div>
+      <div id="inbox" aria-live="polite">
+        <strong id="phase">待機中</strong>
+        <p id="current">コメントを受け取るとここに表示します。</p>
+      </div>
+      <p class="hint" id="decision" role="status"></p>
+      <div class="actions">
+        <button id="skip" disabled>スキップ</button>
+        <button id="silence">緊急消音</button>
+      </div>
+    </section>
+  </aside>
   <section class="voice studio">
     <div class="row">
       <h2><svg><use href="#i-message"/></svg>トーク</h2>
@@ -126,7 +183,7 @@
   <div class="row"><h2>外部連携と出力</h2><button class="icon" aria-label="閉じる" id="close"><svg><use href="#i-close"/></svg></button></div>
   <section>
     <h3>OBS ブラウザソース</h3>
-    <p>映像は透過ページ、音声は操作画面から出ます。OBSで操作画面のアプリ音声も取り込んでください。</p>
+    <p>映像は透過ページに出ます。専用シーンを読み込み、配信パネルで音声出力を OBS にすると、声を個別に取り込めます。</p>
     <input readonly id="overlay-url" aria-label="透過ページURL">
   </section>
   <section>
@@ -142,6 +199,67 @@
     <input readonly id="vc-command" aria-label="VCClient サーバー起動コマンド">
   </section>
   <p id="help"></p>
+</dialog>
+<dialog id="setup-live" aria-labelledby="setup-heading">
+  <div class="row">
+    <h2 id="setup-heading">YouTube 配信準備</h2>
+    <button class="icon" aria-label="配信準備を閉じる" id="close-live"><svg><use href="#i-close"/></svg></button>
+  </div>
+  <section>
+    <div class="row">
+      <div class="identity"><img id="channel-icon" referrerpolicy="no-referrer" alt="" width="32" height="32" hidden><strong id="channel">未接続</strong></div>
+      <button id="login" class="primary">YouTube に接続</button>
+    </div>
+    <p id="login-note"></p>
+    <a id="consent" target="_blank" rel="noopener noreferrer" hidden>Google の同意画面を開く</a>
+  </section>
+  <p id="live-info" role="status"></p>
+  <details id="obs-help">
+    <summary>OBS の初期設定</summary>
+    <p>専用プロファイル「AIVTuber」を作り、配信サービスを YouTube、音声トラックを1にします。マイクとデスクトップ音声は無効にします。</p>
+    <p><a href="/obs/AIVTuber.json" download>OBS シーンを保存</a>してインポートし、AIVTuber シーンを選びます。旧版のシーンは先に別名で保存してください。</p>
+    <p>OBS WebSocket の認証を有効にし、OBS_WS_PASSWORD を設定してアプリを再起動してください。配信パネルで「OBS 専用音声」を選びます。</p>
+  </details>
+  <div id="youtube-options" hidden>
+    <section>
+      <div class="row"><h3>配信枠</h3><button class="text-btn" id="refresh">一覧を更新</button></div>
+      <div id="uncertain" hidden>
+        <p>前回の作成結果が不明です。作り直す前に、一覧と YouTube Studio で枠または送信先を確認してください。</p>
+        <button id="acknowledge">作成結果を確認した</button>
+      </div>
+      <div class="actions">
+        <select id="program-list" aria-label="作成済みの配信枠"></select>
+        <button id="choose">選択</button>
+      </div>
+      <p id="program-summary"></p>
+      <details id="new-program">
+        <summary>新しい配信枠を作成</summary>
+        <form id="create-program">
+          <label>タイトル<input name="title" required maxlength="100" placeholder="例　こはくの雑談配信"></label>
+          <label>説明（任意）<textarea name="description" maxlength="5000" rows="2"></textarea></label>
+          <label><span id="zone">開始日時</span><input name="start" type="datetime-local" required></label>
+          <div class="fields">
+            <label>公開範囲<select name="privacy"><option value="private">非公開</option><option value="unlisted">限定公開</option><option value="public">公開</option></select></label>
+            <label>子ども向け<select name="kids" required><option value="">選択してください</option><option value="no">いいえ</option><option value="yes">はい</option></select></label>
+          </div>
+          <p>自動開始・自動停止はオフです。子ども向けの配信ではチャットが使えません。</p>
+          <button class="primary">配信枠を作成</button>
+        </form>
+      </details>
+    </section>
+    <section>
+      <h3>OBS の送信先</h3>
+      <p>専用の送信先を選び、YouTube Studio で対応する配信キーを確認して OBS に設定してください。</p>
+      <div class="actions"><select id="stream-list" aria-label="送信先"></select><button id="bind">紐付ける</button></div>
+      <details>
+        <summary>新しい送信先を作成</summary>
+        <form id="create-stream">
+          <label>送信先の名前<input name="title" required maxlength="100" placeholder="例　こはく専用"></label>
+          <button>送信先を作成</button>
+        </form>
+      </details>
+    </section>
+  </div>
 </dialog>
 <div id="notice" role="status" class="studio" hidden></div>
 </body>

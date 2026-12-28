@@ -180,3 +180,64 @@ dialog input {width:100%}
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after {transition:none!important;animation:none!important}
 }
+#open-live[aria-pressed=true] {background:#36304e;color:#d0c0ff;border-color:#a688f2}
+#live {justify-content:flex-start}
+#live section {min-width:0}
+#live label,#waiting,.hint {font-size:13px;color:var(--muted)}
+.status-line {font-size:13px;color:var(--mint);margin:14px 0 20px}
+#engine {max-width:47%;height:32px}
+#practice {padding:6px 6px 6px 14px;margin-top:10px}
+#practice input {background:none;border:0;flex:1;min-width:0}
+#practice button {height:34px}
+.hint {margin-top:10px;line-height:1.65;overflow-wrap:anywhere}
+#inbox {margin-top:16px;background:#151622;border-radius:12px;padding:16px}
+#phase {font-size:12px;color:var(--accent)}
+#current {overflow-wrap:anywhere;margin-top:7px;line-height:1.6;max-height:5em;overflow:auto}
+#live .actions {margin-top:18px;flex-wrap:wrap}
+#live .actions button {flex:1}
+#silence {color:#ffc3c3;background:#442937;border-color:#824352}
+#silence:hover {background:#653243}
+@media(max-width:780px) {
+  #copy {width:35px;font-size:0;gap:0}
+  #copy svg {display:block}
+  #open-live {padding:0 10px}
+  #live {order:0}
+}
+@media(max-width:360px) {
+  #open-live svg {display:none}
+  .top {gap:5px}
+}
+#setup-live {width:540px;max-width:94vw;max-height:90dvh;overflow-y:auto}
+#setup-live .identity {display:flex;align-items:center;gap:9px;min-width:0;overflow-wrap:anywhere}
+#channel-icon {border-radius:50%}
+#setup-live .actions {display:grid;grid-template-columns:minmax(0,1fr) auto;margin-top:12px}
+#setup-live button {height:36px}
+#setup-live summary, #setup-live a {cursor:pointer;color:var(--accent);font-size:13px}
+#setup-live details {margin-top:16px}
+#setup-live form {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:15px}
+#setup-live form label {display:grid;gap:7px;font-size:13px;color:var(--muted);min-width:0}
+#setup-live :is(input,textarea,select) {padding:9px 11px;background:#242535;border:1px solid #393a4e;border-radius:9px;color:var(--paper);width:100%;min-width:0}
+#setup-live .fields {display:grid;grid-template-columns:1fr 1.35fr;gap:10px}
+#setup-live :is(h3,p) {overflow-wrap:anywhere}
+#setup-live p:empty {display:none}
+#setup-live form p {margin:0}
+#setup-live #live-info {color:#a4f6da;background:#14352e;padding:10px 13px;border-radius:9px}
+#program-summary {white-space:pre-line}
+#selected {font-size:13px;line-height:1.7;overflow-wrap:anywhere;margin-bottom:10px}
+#live .status-line {margin:10px 0 14px}
+#prepare {height:32px}
+.output-row {margin-bottom:10px}
+#output {height:32px}
+#obs-status,#monitor-link {font-size:13px;color:var(--muted)}
+#monitor-link {color:var(--accent)}
+#transmission {margin:10px 0 16px}
+#transmission .actions {margin-top:10px}
+#transmission button {padding:0 10px}
+#open-live.on-air,#end-live {color:#ffc3c3;background:#442937;border-color:#824352}
+#live-message:empty {display:none}
+#live button:disabled,#setup-live button:disabled {cursor:not-allowed}
+@media(max-width:480px) {
+  #setup-live {padding:17px}
+  #setup-live .fields {grid-template-columns:1fr}
+  #setup-live button {padding:0 10px}
+}

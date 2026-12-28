@@ -1,17 +1,22 @@
 import { createStage } from './avatar.js'
 import { formats, expressions, samplePose } from './pose.js'
 import { rigLayers } from './rig.js'
-import { audioBus, camera, connectVts } from './devices.js'
+import { camera, connectVts } from './devices.js'
+import { output } from './output.js'
+import { livePanel } from './live.js'
 
 const $ = id => document.getElementById(id)
-const overlay = location.pathname === '/stage'
+const speaker = location.pathname === '/audio'
+const overlay = location.pathname === '/stage' || speaker
 const url = location.origin + '/stage'
 const names = {iki:'2D · Iki',mavatar:'2D · Mesh Avatar',psd:'2D · Still2Rig',vrm:'3D · VRM',glb:'3D · TalkingHead'}
 const modes = {apple:'Apple で応答',chat:'ローカルAIで応答',airi:'AIRI で応答',kit:'AITuberKit に送る'}
-let socket, scene, capabilities, noticeTimer, stopCamera, stopVts, job, filename
+let socket, scene, capabilities, noticeTimer, stopCamera, stopVts, busy, currentId, filename, clip
 const captionsOnly = overlay && new URLSearchParams(location.search).has('captions')
-const stage = captionsOnly ? null : createStage($('stage'),notify)
-const audio = audioBus(amount => send('level',amount))
+const stage = captionsOnly || speaker ? null : createStage($('stage'),notify)
+const player = output(send,() => $('captions').checked,notify)
+const audio = player.audio
+const live = overlay ? null : livePanel({send,notify,enable:soundOn,silence})
 
 function notify(text) {
   if (overlay) return console.error(text)
@@ -24,12 +29,18 @@ function notify(text) {
 }
 
 function send(type,value) {
-  if (socket.readyState === WebSocket.OPEN && !overlay) socket.send(JSON.stringify({type,value}))
+  if (socket.readyState === WebSocket.OPEN && (!overlay || speaker)) socket.send(JSON.stringify({type,value}))
 }
 
 function setup(event) {
   capabilities = event
+  if (speaker) {
+    if (event.nativeVoice) audio.enable().then(() => send('audioReady')).catch(() => notify('再生を許可してください。'))
+    return
+  }
+  live.setup(event)
   $('controls').inert = $('settings').disabled = false
+  send('captions',$('captions').checked)
   const mode = $('mode')
   const selected = mode.value
   mode.options.length = 1
@@ -49,6 +60,7 @@ function display(snapshot) {
   stage.update(scene)
   if (overlay) return
   $('source').value = scene.source
+  $('motion-note').hidden = scene.expression === 'neutral' && !scene.pose
   $('tracking-status').textContent = scene.source === 'idle' ? '自動' : scene.pose ? '検出中' : '入力待ち'
   $('zoom').value = Math.round(scene.zoom * 100)
   $('percent').value = $('zoom').value + '%'
@@ -67,24 +79,50 @@ function display(snapshot) {
 }
 
 function connect() {
-  socket = new WebSocket('ws://' + location.host + (overlay ? '/watch' : '/control'))
+  socket = new WebSocket('ws://' + location.host + (speaker ? '/sound' : overlay ? '/watch' : '/control'))
   socket.onmessage = ({data}) => {
     const event = JSON.parse(data)
     if (event.type === 'ready') setup(event)
+    if (event.type === 'live') live.update(event)
+    if (event.type === 'authorize') live.authorize(event.url)
+    if (event.type === 'output') {
+      live.output(event)
+      $('audio').disabled = event.selected
+      $('voice-engine').textContent = event.selected ? (event.ready ? '音声出力 · OBS' : 'OBS 音声切断') :
+        (capabilities.nativeVoice ? '読み上げ · macOS 日本語' : '読み上げ · ブラウザのローカル音声')
+    }
     if (event.type === 'scene') {
       document.documentElement.classList.add('connected')
       $('connection').textContent = 'ローカル接続'
       display(event)
     }
-    if (event.type === 'say') speak(event.text,'voice')
+    if (event.type === 'queue') {
+      currentId = event.id
+      busy = Boolean(event.phase)
+      buttonText()
+      live.queue(event)
+    }
+    if (event.type === 'say') {
+      player.play(event,capabilities.nativeVoice,clip)
+      if (event.file) clip = null
+    }
+    if (event.type === 'cancel') player.stop(event.id)
     if (event.type === 'error') notify(event.message)
   }
   socket.onclose = event => {
+    if (speaker) {
+      player.stop()
+      return setTimeout(connect,1500)
+    }
     stage?.disconnect()
+    if (captionsOnly) $('stage').querySelector('p').textContent = ''
     document.documentElement.classList.remove('connected')
     $('connection').textContent = '切断'
     if (!overlay) {
       capabilities = null
+      live.disconnect()
+      busy = false
+      buttonText()
       $('controls').inert = $('settings').disabled = true
       $('tools').close()
       stage.discard()
@@ -96,7 +134,8 @@ function connect() {
 }
 
 function stopDevices() {
-  cancelSpeech()
+  player.stop()
+  clip = null
   stopCamera?.()
   stopCamera = null
   stopVts?.()
@@ -147,86 +186,29 @@ async function load(input) {
   }
 }
 
-async function post(path,text,signal) {
-  const response = await fetch('/api/'+path,{method:'POST',body:JSON.stringify({text}),
-    headers:{'Content-Type':'application/json'},signal})
-  if (!response.ok) throw new Error(await response.text())
-  return response
+function soundOn() {
+  audio.enable().catch(() => notify('ブラウザの音声出力を許可してください。'))
 }
 
-function browserVoice(text,signal) {
-  const voice = window.speechSynthesis?.getVoices().find(v => v.localService && v.lang.startsWith('ja'))
-  if (!voice) throw new Error('端末の日本語音声がありません。音声ファイルを再生できます。')
-  const line = new SpeechSynthesisUtterance(text)
-  line.voice = voice
-  return new Promise((resolve,reject) => {
-    let timer
-    const finish = () => { clearInterval(timer); send('level',0); resolve() }
-    signal.addEventListener('abort',() => { speechSynthesis.cancel(); finish() },{once:true})
-    line.onstart = () => { timer = setInterval(() => send('level',.35+.3*Math.sin(performance.now()/60)),60) }
-    line.onend = finish
-    line.onerror = () => { clearInterval(timer); reject(new Error('ブラウザが読み上げを開始できません。')) }
-    speechSynthesis.speak(line)
-  })
+function silence() {
+  player.stop()
+  clip = null
+  send('silence')
 }
 
-function cancelSpeech() {
-  job?.abort()
-  audio.stop()
+function talk(text,mode) {
+  if (!capabilities) return notify('操作画面に接続してください。')
+  if (!text) return notify('テキストを入力してください。')
+  if (mode !== 'kit') soundOn()
+  busy = true
+  buttonText()
+  send('talk',{mode,text})
 }
 
 function buttonText() {
   const mode = $('mode').value
-  $('play').classList.toggle('busy',Boolean(job))
-  $('play').querySelector('span').textContent = job ? '停止' : mode === 'voice' ? '話す' : mode === 'kit' ? '送信' : '応答'
-}
-
-async function speak(text,mode,file) {
-  if (!capabilities) return notify('操作画面に接続してください。')
-  if (job) return notify('発話中です。停止するか、読み上げの終了を待ってください。')
-  if (!file && !text.trim()) return notify('テキストを入力してください。')
-  job = new AbortController()
-  const {signal} = job
-  let captionTimer
-  buttonText()
-  try {
-    if (mode === 'kit') {
-      await post('kit',text,signal)
-      return notify('AITuberKit が発話リクエストを受け付けました。')
-    }
-    await audio.enable()
-    if (mode !== 'voice') text = await (await post(mode,text,signal)).text()
-    signal.throwIfAborted()
-    if (file) return await audio.play(await file.arrayBuffer(),signal)
-    const lines = text.replace(/\s+/gu,' ').match(/.{1,30}/gu)
-    const show = line => { if ($('captions').checked) send('caption',line) }
-    if (capabilities.nativeVoice) {
-      const wave = await (await post('voice',text,signal)).arrayBuffer()
-      await audio.play(wave,signal,duration => {
-        show(lines[0])
-        if (lines.length < 2) return
-        let index = 1
-        captionTimer = setInterval(() => {
-          show(lines[index++])
-          if (index === lines.length) clearInterval(captionTimer)
-        },duration*1000/lines.length)
-      })
-    } else {
-      for (const line of lines) {
-        signal.throwIfAborted()
-        show(line)
-        await browserVoice(line,signal)
-      }
-    }
-  } catch (error) {
-    if (!signal.aborted) notify(error.message)
-  } finally {
-    clearInterval(captionTimer)
-    send('caption','')
-    send('level',0)
-    job = null
-    buttonText()
-  }
+  $('play').classList.toggle('busy',busy)
+  $('play').querySelector('span').textContent = busy ? '停止' : mode === 'voice' ? '話す' : mode === 'kit' ? '送信' : '応答'
 }
 
 function on(id) { return $(id).getAttribute('aria-checked') === 'true' }
@@ -332,25 +314,32 @@ function studioControls() {
   $('mode').onchange = buttonText
   $('speak').onsubmit = event => {
     event.preventDefault()
-    if (job) return cancelSpeech()
-    speak($('text').value.trim(),$('mode').value)
+    if (busy) { if (currentId) { player.stop(currentId); send('skip',currentId) } return }
+    talk($('text').value.trim(),$('mode').value)
   }
   $('text').onkeydown = event => {
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.isComposing) $('speak').requestSubmit()
   }
-  $('captions').onchange = () => { if (!$('captions').checked) send('caption','') }
+  $('captions').onchange = () => send('captions',$('captions').checked)
   $('audio').onclick = () => $('clip').click()
   $('clip').onchange = () => {
     const file = $('clip').files[0]
     $('clip').value = ''
     if (!file) return
     if (file.size > 32*1024*1024) return notify('音声ファイルは32 MBまでです。')
-    speak('','voice',file)
+    if (busy) return notify('読み上げの終了を待ってください。')
+    clip = file
+    talk('音声ファイル','file')
   }
   window.addEventListener('pagehide', () => {stopDevices(); audio.close()})
 }
 
 if (overlay) {
-  document.title = 'AIVTuber · 透過出力'
+  document.title = speaker ? 'AIVTuber · OBS 専用音声' : 'AIVTuber · 透過出力'
+  if (speaker) {
+    $('controls').hidden = true
+    addEventListener('click',soundOn)
+    addEventListener('pagehide',() => {player.stop(); audio.close()})
+  }
 } else studioControls()
 connect()

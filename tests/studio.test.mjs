@@ -129,3 +129,39 @@ test('a model is only replaced by the current controller and is released on rese
   assert.notEqual(next.session,ready.session)
   assert.equal((await post(ready.session,'vrm')).status,403)
 })
+
+test('a second accepted line waits for playback to finish and a late finish cannot skip it', async t => {
+  const {connect,url} = await openStudio(t)
+  const studio = connect('/control')
+  await waitFor(studio, e => e.type === 'ready')
+  const lines = []
+  studio.on('message', data => {
+    const event = JSON.parse(data)
+    if (event.type === 'say') lines.push(event)
+  })
+  const post = text => fetch(url+'/api/say',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})
+  })
+  const first = waitFor(studio,e => e.type === 'say')
+  assert.equal((await post('ひとつめ')).status,202)
+  const {id} = await first
+  assert.equal((await post('ふたつめ')).status,202)
+  const synced = waitFor(studio,e => e.zoom === 1.2)
+  studio.sendJSON({type:'zoom',value:1.2})
+  await synced
+  assert.deepEqual(lines.map(e => e.text),['ひとつめ'])
+  const second = waitFor(studio,e => e.type === 'say')
+  const finish = {type:'playback',value:{id,event:'finish'}}
+  studio.sendJSON(finish)
+  const next = await second
+  assert.equal(next.text,'ふたつめ')
+  assert.notEqual(next.id,id)
+  const started = waitFor(studio,e => e.type === 'scene' && e.caption === next.text)
+  studio.sendJSON(finish)
+  studio.sendJSON({type:'playback',value:{id:next.id,event:'start'}})
+  studio.sendJSON({type:'playback',value:{id:next.id,event:'caption',data:next.text}})
+  await started
+  const stopped = waitFor(studio,e => e.type === 'scene' && !e.caption && !e.level)
+  studio.sendJSON({type:'silence'})
+  await stopped
+})

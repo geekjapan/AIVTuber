@@ -33,9 +33,23 @@ test('OBS collection references its own inputs and leaves existing scenes untouc
     assert.deepEqual(scene.settings.items.map(i => i.source_uuid),doc.sources.map(s => s.uuid))
     assert.equal(doc.sources.at(-1).settings.url,'http://127.0.0.1:4455/stage'+(persona?'?captions':''))
     if (persona) assert.equal(doc.sources[0].settings.spoutsenders,'Live2D')
+    else {
+      assert.equal(doc.sources[0].settings.url,'http://127.0.0.1:4455/audio')
+      assert.equal(doc.sources[0].settings.reroute_audio,true)
+      assert.equal(doc.sources[0].mixers,1)
+    }
     await assert.rejects(generate(...args),/EEXIST/)
     assert.deepEqual(JSON.parse(await readFile(file)).sources.at(-1),scene)
   }
+})
+
+test('the studio downloads a fresh OBS collection for its running port', async t => {
+  const app = await startStudio(0)
+  t.after(() => app.close())
+  const response = await fetch(app.url+'/obs/AIVTuber.json')
+  assert.match(response.headers.get('Content-Disposition'),/^attachment/)
+  const doc = await response.json()
+  assert.deepEqual(doc.sources.slice(0,2).map(input => input.settings.url),[app.url+'/audio',app.url+'/stage'])
 })
 
 test('a live wink becomes a one-second Cubism motion with correct timing and curve counts', {

@@ -27,7 +27,7 @@
 | 17 | [AITuberKit](https://github.com/tegnike/aituber-kit/tree/84b8e346f9be2040662719b6f0f5249c36db3b7a) | ローカルの発話 API にセリフを送信 |
 | 18 | [Voice Changer](https://github.com/w-okada/voice-changer/tree/dd771c9311e726b37d066010818245136a13987a) | VCClient の WebSocket 経由でマイク音声を変換し、変換後の音量で口を駆動 |
 | 19 | [Handcrafted Persona Engine](https://github.com/elevenyellow/handcrafted-persona-engine/tree/a709b18b235c15ec361fb32dafaaa42c2c2af5ac) | Windows の Spout2 映像とスタジオの字幕を OBS で合成 |
-| 20 | [OBS Studio](https://github.com/obsproject/obs-studio/tree/1aa92f2402ef4ef79c867e412a57ddc2f344e276) | 透過ブラウザソースを表示。シーンコレクションの JSON を生成可能 |
+| 20 | [OBS Studio](https://github.com/obsproject/obs-studio/tree/1aa92f2402ef4ef79c867e412a57ddc2f344e276) | 透過映像と専用音声を取り込み、認証付き WebSocket で送出を制御。[YouTube 配信手順](youtube-live.md) |
 
 ## 2D モデルを作る
 
@@ -142,14 +142,14 @@ curl --fail -X POST http://127.0.0.1:18888/api/v1/start
 
 ### 他のローカルアプリから読み上げる
 
-ブラウザの自動再生制限を解除するため、最初に操作画面で「話す」を一度押します。発話中のセリフを上書きしないため、前の発話が終わってから送ります。
+操作画面で音声を出す場合は、ブラウザの自動再生制限を解除するため、最初に「話す」を一度押します。発話中に届いた次のセリフは再生が終わるまで待ちます。
 
 ```sh
 curl --fail -H 'Content-Type: application/json' \
   -d '{"text":"配信に来てくれてありがとう！"}' http://127.0.0.1:4173/api/say
 ```
 
-上限は500文字です。HTTP 202 は操作画面への送信を表し、再生完了は保証しません。操作画面がない場合は 409 を返します。
+上限は500文字です。HTTP 202 は発話待ちへの受付を表します。停止や切断で再生されない場合があります。操作画面や選択中の専用音声が接続されていない場合は 409、待ちが満杯で受け付けられない場合は 429 を返します。
 
 ## Windows で Persona Engine を使う
 
