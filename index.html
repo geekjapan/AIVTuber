@@ -138,7 +138,8 @@
     <div class="row"><h3>VTube Studio に送信</h3><button id="vts" role="switch" class="toggle" aria-checked="false" aria-label="VTube Studio に送信"></button></div>
     <p>Plugin API を有効にして接続を許可します。認証情報は接続中だけ保持します。</p>
     <div class="row"><h3>VCClient でマイク音声を変換</h3><button id="vc" role="switch" class="toggle" aria-checked="false" aria-label="VCClient でマイク音声を変換"></button></div>
-    <p>入出力を ws にしてからマイクをオンにしてください。音声を再生するのでヘッドホンを使用してください。</p>
+    <p>下のコマンドでサーバーを起動し、入出力を ws に設定して変換を開始します。ヘッドホンをつけてからマイクをオンにしてください。</p>
+    <input readonly id="vc-command" aria-label="VCClient サーバー起動コマンド">
   </section>
   <p id="help"></p>
 </dialog>

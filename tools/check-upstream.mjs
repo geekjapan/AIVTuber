@@ -16,10 +16,10 @@ for (const line of pins) {
   assert.equal(git('-C',path,'status','--porcelain'),'',`Local changes in ${path}`)
   console.log(sha.slice(0, 12), url)
 }
-const packages = JSON.parse(readFileSync('package.json')).dependencies
-for (const path of ['iki/packages/editor','iki/packages/engine','iki/packages/format','mesh-avatar-studio/packages/runtime','still2rig-psd/runtime','airi/packages/server-sdk','TalkingHead']) {
+const {dependencies,devDependencies} = JSON.parse(readFileSync('package.json'))
+for (const path of ['iki/packages/editor','iki/packages/engine','iki/packages/format','mesh-avatar-studio/packages/runtime','still2rig-psd/runtime','airi/packages/server-sdk','airi/packages/server-runtime','TalkingHead']) {
   const {name, version} = JSON.parse(readFileSync(`upstream/${path}/package.json`))
-  assert.equal(packages[name], version, name)
+  assert.equal(dependencies[name] ?? devDependencies[name], version, name)
 }
 console.log('20 upstream commits verified.')
 const manifest = new URL('../unity/Packages/manifest.json',import.meta.url)

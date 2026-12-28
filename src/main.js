@@ -80,6 +80,7 @@ function connect() {
     if (event.type === 'error') notify(event.message)
   }
   socket.onclose = event => {
+    stage?.disconnect()
     document.documentElement.classList.remove('connected')
     $('connection').textContent = '切断'
     if (!overlay) {
@@ -276,6 +277,7 @@ function studioControls() {
   $('settings').onclick = () => $('tools').showModal()
   $('close').onclick = () => $('tools').close()
   $('overlay-url').value = url
+  $('vc-command').value = 'vcclient-server --listen 127.0.0.1 --port 18888 --allow-origin ' + location.origin
   $('copy').onclick = async () => {
     try { await navigator.clipboard.writeText(url); notify('透過出力のURLをコピーしました。') }
     catch { $('tools').showModal(); $('overlay-url').select() }

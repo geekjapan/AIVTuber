@@ -1,8 +1,24 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { toBuffer } from 'osc-min'
+import { VRMExpression, VRMExpressionManager } from '@pixiv/three-vrm'
+import { setBlink } from '../src/body.js'
 import { openSeeFace, vmcReceiver } from '../server/tracking.mjs'
 import { facePose, samplePose, pose } from '../src/pose.js'
+
+test('VRM supports combined blinks and prefers independent eyelids for winks', () => {
+  const manager = new VRMExpressionManager()
+  manager.registerExpression(new VRMExpression('blink'))
+  setBlink(manager,.25,1)
+  assert.equal(manager.getValue('blink'),.75)
+  setBlink(manager,1,1)
+  assert.equal(manager.getValue('blink'),0)
+  for (const key of ['blinkLeft','blinkRight']) manager.registerExpression(new VRMExpression(key))
+  setBlink(manager,0,.75)
+  assert.equal(manager.getValue('blinkLeft'),1)
+  assert.equal(manager.getValue('blinkRight'),.25)
+  assert.equal(manager.getValue('blink'),0)
+})
 
 test('OpenSeeFace skips a lost face and decodes a second complete record', () => {
   const packet = Buffer.alloc(1785 * 2)

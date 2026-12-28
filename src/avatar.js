@@ -101,21 +101,29 @@ export function createStage(host, report) {
     return {node,engine,bytes,format,close() { engine.dispose(); node.remove() }}
   }
 
-  async function replace(model, ticket) {
+  async function replace(model, ticket, retry = true) {
     let next
     if (pending && pending.format === model?.format) {
       next = pending
       pending = null
     } else if (model) {
-      const response = await fetch('/avatar/' + model.id)
-      if (!response.ok) throw new Error('モデルを再取得できません。')
-      next = await prepare(model.format,await response.arrayBuffer())
+      try {
+        const response = await fetch('/avatar/' + model.id)
+        if (!response.ok) throw new Error('モデルを再取得できません。')
+        next = await prepare(model.format,await response.arrayBuffer())
+      } catch (error) {
+        if (!retry) throw error
+        await new Promise(resolve => setTimeout(resolve,500))
+        if (serial === ticket) return replace(model,ticket,false)
+        return
+      }
     } else {
       next = await prepare('iki',await rigLayers())
     }
     if (serial !== ticket) return next.close()
     active?.close()
     active = next
+    active.id = revision
     next.node.style.visibility = ''
     host.dataset.avatar = model?.format ?? 'kohaku'
     host.setAttribute('aria-busy','false')
@@ -132,8 +140,9 @@ export function createStage(host, report) {
       scene = snapshot
       caption.textContent = scene.caption
       viewport.style.setProperty('--zoom',scene.zoom)
-      if (revision === snapshot.model?.id && serial) return
-      revision = snapshot.model?.id
+      const id = snapshot.model?.id ?? null
+      if (revision === id) return
+      revision = id
       host.setAttribute('aria-busy','true')
       const ticket = ++serial
       replace(snapshot.model,ticket).catch(error => {
@@ -144,6 +153,11 @@ export function createStage(host, report) {
     },
     async prepare(format,bytes) {
       pending = await prepare(format,bytes)
+    },
+    disconnect() {
+      serial++
+      revision = active?.id
+      host.setAttribute('aria-busy','false')
     },
     discard() {
       pending?.close()

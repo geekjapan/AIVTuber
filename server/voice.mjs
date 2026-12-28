@@ -37,7 +37,7 @@ export async function speech(text) {
 export async function forwardSpeech(text) {
   const {AITUBER_KEY, AITUBER_RECEIVER} = process.env
   if (!AITUBER_KEY || !AITUBER_RECEIVER) throw new Error('Set AITuberKit receiver')
-  const url = new URL('http://127.0.0.1:3000/api/v1/speak')
+  const url = new URL('http://127.0.0.1:3000/api/v1/speak/')
   url.searchParams.set('receiverId',AITUBER_RECEIVER)
   const result = await fetch(url,{method:'POST', redirect:'error', signal:AbortSignal.timeout(5000),
     headers:{Authorization:'Bearer '+AITUBER_KEY, 'Content-Type':'application/json'},
@@ -47,20 +47,22 @@ export async function forwardSpeech(text) {
 
 async function airi(text) {
   const {Client} = await import('@proj-airi/server-sdk')
+  const {promise,resolve,reject} = Promise.withResolvers()
   const client = new Client({name:'aivtuber', url:'ws://127.0.0.1:6121/ws',
-    token:process.env.AIRI_TOKEN, autoConnect:false, autoReconnect:false})
+    token:process.env.AIRI_TOKEN, autoConnect:false, autoReconnect:false,
+    onError:reject, onClose:() => reject(new Error('AIRI disconnected'))})
   const requestId = crypto.randomUUID()
-  const signal = AbortSignal.timeout(60000)
+  const timer = setTimeout(() => reject(new Error('AIRI timeout')),60000)
   try {
-    return await new Promise((resolve,reject) => {
-      signal.addEventListener('abort',() => reject(signal.reason),{once:true})
-      client.onEvent('output:gen-ai:chat:complete',({data}) => {
-        if (data['gen-ai:chat']?.input?.data?.requestId !== requestId) return
-        resolve(typeof data.message === 'string' ? data.message : data.message?.content)
-      })
-      client.connect().then(() => client.sendOrThrow({type:'input:text',data:{text,requestId}})).catch(reject)
+    client.onEvent('output:gen-ai:chat:complete',({data}) => {
+      if (data['gen-ai:chat']?.input?.data?.requestId !== requestId) return
+      resolve(typeof data.message === 'string' ? data.message : data.message?.content)
     })
+    client.connect().then(() => client.sendOrThrow({type:'input:text',data:{text,requestId},
+      route:{delivery:{required:true}}})).catch(reject)
+    return await promise
   } finally {
+    clearTimeout(timer)
     client.close()
   }
 }

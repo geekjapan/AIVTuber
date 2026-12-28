@@ -14,9 +14,18 @@ const errors = []
 const args = ['--enable-unsafe-swiftshader','--use-fake-ui-for-media-stream',
   '--use-fake-device-for-media-stream','--autoplay-policy=no-user-gesture-required']
 
-let params, audioBlocks = 0
+let params, audioBlocks = 0, vcMode = 'running'
 
 async function simulateDevices(studio) {
+  await studio.addInitScript(() => {
+    const devices = navigator.mediaDevices
+    const capture = devices.getUserMedia.bind(devices)
+    devices.getUserMedia = async options => {
+      const stream = await capture(options)
+      if (options.audio) window.micTrack = stream.getAudioTracks()[0]
+      return stream
+    }
+  })
   await studio.routeWebSocket(/^ws:\/\/127\.0\.0\.1:8001\/?$/,socket => socket.onMessage(raw => {
     const {messageType,data} = JSON.parse(raw)
     if (messageType === 'AuthenticationTokenRequest')
@@ -25,8 +34,16 @@ async function simulateDevices(studio) {
       socket.send(JSON.stringify({messageType:'AuthenticationResponse',data:{authenticated:true}}))
     if (messageType === 'InjectParameterDataRequest') params = data.parameterValues
   }))
-  await studio.routeWebSocket('ws://127.0.0.1:18888/ws/audio',socket => socket.onMessage(data => {
-    if (typeof data === 'string') return socket.send(JSON.stringify({...JSON.parse(data),type:'ready'}))
+  await studio.routeWebSocket('ws://127.0.0.1:18888/ws/audio',socket => socket.onMessage(async data => {
+    if (typeof data === 'string') {
+      if (vcMode === 'disconnect') await studio.evaluate(() => {
+        window.micTrack.stop()
+        window.micTrack.dispatchEvent(new Event('ended'))
+      })
+      const state = vcMode === 'stopped' ? 'stopped' : 'running'
+      const route = {input:'ws',output:vcMode === 'device' ? 'device' : 'ws'}
+      return socket.send(JSON.stringify({...JSON.parse(data),type:'ready',state,route}))
+    }
     const header = Buffer.alloc(24)
     header.writeUInt32LE(data.length/4,4)
     socket.send(Buffer.concat([header,data]))
@@ -50,6 +67,11 @@ async function open(path,width,height) {
     if (msg.type() === 'error' && !msg.text().includes('INFO: Created TensorFlow Lite')) errors.push(msg.text().slice(0,160))
   })
   if (path === '/') await simulateDevices(page)
+  if (path === '/stage') await page.addInitScript(() => {
+    window.WebSocket = class extends WebSocket {
+      constructor(...args) { super(...args); window.viewer = this }
+    }
+  })
   await page.goto(server.url+path)
   return page
 }
@@ -109,10 +131,19 @@ try {
   } else console.log('SKIP MediaPipe initialization – run npm run camera to install the model')
 
   await studio.locator('#settings').click()
+  assert.ok((await studio.locator('#vc-command').inputValue()).endsWith('--allow-origin '+server.url))
   await studio.locator('#vts').click()
   await studio.locator('#vts[aria-checked=true]').waitFor()
   await studio.locator('#vc').click()
   await studio.locator('#close').click()
+  for (vcMode of ['stopped','device','disconnect']) {
+    await studio.locator('#mic').click()
+    await studio.waitForFunction(() => !document.querySelector('#mic').disabled)
+    assert.equal(await studio.locator('#mic').getAttribute('aria-checked'),'false')
+    assert.equal(await studio.evaluate(() => window.micTrack.readyState),'ended')
+  }
+  assert.equal(audioBlocks,0)
+  vcMode = 'running'
   await studio.locator('#mic').click()
   await studio.locator('#mic[aria-checked=true]').waitFor()
   await studio.waitForFunction(() => Number(document.querySelector('.level').ariaValueNow)>1)
@@ -129,12 +160,25 @@ try {
   await studio.locator('#save').click()
   await (await download).saveAs(saved)
   await studio.locator('#close').click()
+  let attempts = 0
+  await obs.route('**/avatar/*',route => ++attempts <= 3 ?
+    route.fulfill({status:200,body:'{'}) : route.continue(),{times:4})
   for (const path of [saved,...process.argv.slice(2)]) {
     const format = path.split('.').at(-1).toLowerCase()
+    const failed = path === saved && obs.waitForEvent('console',{predicate:msg =>
+      msg.type() === 'error' && msg.text().startsWith('invalid JSON')})
     await studio.locator('#model').setInputFiles(path)
+    if (failed) {
+      assert.equal((await failed).text().slice(0,160),errors.pop())
+      assert.equal(attempts,2)
+      assert.equal(await obs.locator('#stage').getAttribute('data-avatar'),'kohaku')
+      await obs.evaluate(() => window.viewer.close())
+    }
     await rendered(format)
     await checkPixels(obs)
     if (path === saved) {
+      assert.equal(attempts,4)
+      console.log('Viewer retained the old avatar, reconnected and retried a transient load failure OK')
       await obs.reload()
       await rendered(format)
       await checkPixels(obs)

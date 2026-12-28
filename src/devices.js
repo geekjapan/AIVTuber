@@ -81,8 +81,9 @@ export function convertedPcm(buffer) {
   return input
 }
 
-async function converter(context, source, analyser, disconnected) {
+async function converter(context, source, analyser, disconnected, signal) {
   await context.audioWorklet.addModule(new URL('./mic-worklet.js',import.meta.url))
+  signal.throwIfAborted()
   const worklet = new AudioWorkletNode(context,'mic-input',{numberOfOutputs:0})
   const ws = new WebSocket('ws://127.0.0.1:18888/ws/audio')
   ws.binaryType = 'arraybuffer'
@@ -98,6 +99,7 @@ async function converter(context, source, analyser, disconnected) {
     worklet.port.close()
     out.disconnect()
   }
+  signal.onabort = () => ws.close()
   try {
     await new Promise((resolve,reject) => {
       const timer = setTimeout(() => ws.close(),8000)
@@ -110,10 +112,12 @@ async function converter(context, source, analyser, disconnected) {
       ws.onmessage = ({data}) => {
         try {
           const hello = JSON.parse(data)
-          if (hello.type !== 'ready' || hello.out_format !== 'f32' || hello.out_sample_rate !== rate) return ws.close()
+          if (signal.aborted || hello.type !== 'ready' || hello.out_format !== 'f32' || hello.out_sample_rate !== rate) return ws.close()
           clearTimeout(timer)
-          ws.onclose = disconnected
+          if (hello.route?.input !== 'ws' || hello.route?.output !== 'ws' || hello.state !== 'running')
+            return reject(new Error('VCClient の入出力を ws に設定し、音声変換を開始してください。'))
           source.connect(worklet)
+          ws.onclose = disconnected
           worklet.port.onmessage = ({data}) => {
             if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < rate) ws.send(data)
           }
@@ -135,7 +139,7 @@ async function converter(context, source, analyser, disconnected) {
         } catch { ws.close() }
       }
     })
-    return stop
+    signal.onabort = stop
   } catch (error) {
     stop()
     throw error
@@ -143,7 +147,7 @@ async function converter(context, source, analyser, disconnected) {
 }
 
 export function audioBus(level) {
-  let context, analyser, meter, mic, stopVc, playing, previous
+  let context, analyser, meter, mic, playing, previous
   async function enable() {
     if (!context) {
       context = new AudioContext()
@@ -161,24 +165,29 @@ export function audioBus(level) {
     await context.resume()
   }
   function endMic() {
-    stopVc?.()
-    stopVc = null
-    mic?.disconnect()
-    mic?.mediaStream.getTracks().forEach(track => track.stop())
+    mic?.abort()
     mic = null
   }
   return {
     enable, endMic,
     async beginMic(convert,disconnected) {
-      await enable()
-      const stream = await navigator.mediaDevices.getUserMedia({audio:true,video:false})
-      mic = context.createMediaStreamSource(stream)
-      stream.getAudioTracks()[0].onended = disconnected
+      mic = new AbortController()
+      const {signal} = mic
       try {
-        if (convert) stopVc = await converter(context,mic,analyser,disconnected)
-        else mic.connect(analyser)
+        await enable()
+        signal.throwIfAborted()
+        const stream = await navigator.mediaDevices.getUserMedia({audio:true,video:false})
+        const stop = () => stream.getTracks().forEach(track => track.stop())
+        if (signal.aborted) stop()
+        signal.throwIfAborted()
+        signal.addEventListener('abort',stop,{once:true})
+        const source = context.createMediaStreamSource(stream)
+        signal.addEventListener('abort',() => source.disconnect(),{once:true})
+        stream.getAudioTracks()[0].onended = disconnected
+        if (convert) await converter(context,source,analyser,disconnected,signal)
+        else source.connect(analyser)
       } catch (error) {
-        endMic()
+        if (mic?.signal === signal) endMic()
         throw error
       }
     },

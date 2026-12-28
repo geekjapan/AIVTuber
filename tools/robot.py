@@ -2,14 +2,15 @@ import math
 from pathlib import Path
 import runpy
 import sys
+from tempfile import TemporaryDirectory
 
 import bpy
 
 root = Path(__file__).resolve().parents[1]
 if not bpy.app.background or bpy.data.filepath:
     raise RuntimeError("Use Blender --background --factory-startup without opening a project")
-target = Path(sys.argv[sys.argv.index("--") + 1]).resolve()
-if target.suffix != ".vrm" or target.exists():
+target = Path(sys.argv[sys.argv.index("--") + 1]).absolute()
+if target.suffix != ".vrm" or target.exists() or target.is_symlink():
     raise ValueError("Choose a new .vrm path")
 target.parent.mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(root / "upstream/VRM-Addon-for-Blender/src"))
@@ -121,7 +122,10 @@ addon = runpy.run_path(str(root / "upstream/mcp-for-blender/addon.py"))
 info = addon["BlenderMCPServer"]().get_scene_info()
 if info.get("object_count") != len(scene.objects) or not info["materials_count"]:
     raise RuntimeError("MCP scene inspection failed")
-result = bpy.ops.export_scene.vrm(filepath=str(target), armature_object_name=rig.name)
-if result != {"FINISHED"} or target.read_bytes()[:4] != b"glTF":
-    raise RuntimeError(f"VRM export failed: {result}")
+with TemporaryDirectory(dir=target.parent) as folder:
+    output = Path(folder) / target.name
+    result = bpy.ops.export_scene.vrm(filepath=str(output), armature_object_name=rig.name)
+    if result != {"FINISHED"} or output.read_bytes()[:4] != b"glTF":
+        raise RuntimeError(f"VRM export failed: {result}")
+    target.hardlink_to(output)
 print(f"Orbit: {len(joints)} humanoid bones, {info['object_count']} objects, saved {target.name}")

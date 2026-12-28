@@ -3,6 +3,15 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const radians = Math.PI/180
 
+export function setBlink(expression,left,right) {
+  if (expression.getExpression('blink') && !(expression.getExpression('blinkLeft') && expression.getExpression('blinkRight'))) {
+    expression.setValue('blink',1-Math.min(left,right))
+  } else {
+    expression.setValue('blinkLeft',1-left)
+    expression.setValue('blinkRight',1-right)
+  }
+}
+
 function checkContainer(bytes,format) {
   const header = new DataView(bytes)
   if (bytes.byteLength < 20 || header.getUint32(0,true) !== 0x46546c67 ||
@@ -97,8 +106,7 @@ export async function body(container,format,bytes) {
       head.rotation.set(-p.pitch*radians,p.yaw*radians,p.roll*radians,'YXZ')
       const expression = vrm.expressionManager
       expression?.setValue('aa',p.mouth)
-      expression?.setValue('blinkLeft',1-p.left)
-      expression?.setValue('blinkRight',1-p.right)
+      if (expression) setBlink(expression,p.left,p.right)
       expression?.setValue('happy',Math.max(0,p.smile))
       expression?.setValue('sad',Math.max(0,-p.smile))
       vrm.update(Math.min(.05,(now-previous)/1000))

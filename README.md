@@ -6,7 +6,7 @@
 
 ## 起動
 
-Git、Node.js 22.18 以降、npm、WebGL 2 対応の Chromium 系ブラウザを使います。
+Git、Node.js 22.18 以降、npm、WebGL 2 対応の Chromium 系ブラウザを使います。スタジオ本体は **Node.js 26.15.1** と npm 11.21.3 で動作を確認しています。
 
 ```sh
 git clone https://github.com/geekjapan/AIVTuber.git

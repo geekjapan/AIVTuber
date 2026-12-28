@@ -117,10 +117,28 @@ npm run osf -- -c 0
 | macOS の端末内モデル | Apple Intelligence が有効で Swift の Foundation Models が利用可能な場合に「Apple で応答」が現れます。 |
 | OpenAI 互換のローカルモデル | `LOCAL_MODEL` に導入済みのモデル名を設定します。接続先は `http://127.0.0.1:11434/v1/chat/completions` です。`LOCAL_MODEL_PORT` でポートを変更できます。 |
 | AIRI | 応答できるステージとサーバーを起動し、スタジオ側で `AIRI=1` を設定します。`ws://127.0.0.1:6121/ws` が接続先です。必要な場合のみ `AIRI_TOKEN` を渡します。音声の重複を避けるため、片方だけで読み上げます。 |
-| AITuberKit | `AITUBER_RECEIVER` と `AITUBER_KEY` を設定します。`http://127.0.0.1:3000/api/v1/speak` の HTTP 202 を受付完了として扱います。発話と YouTube 連携は AITuberKit 側で行います。 |
-| VCClient | v3 で入出力の両方を `ws` にし、ヘッドホンを使ってください。設定で「VCClient でマイク音声を変換」を有効にしてからマイクをオンにします。`ws://127.0.0.1:18888/ws/audio` へモノラルの Float32 音声を送ります。 |
+| AITuberKit | 別プロセスの [AITuberKit は Node.js 24.x を指定](https://github.com/tegnike/aituber-kit/blob/84b8e346f9be2040662719b6f0f5249c36db3b7a/package.json#L132-L135)しています。スタジオの `AITUBER_RECEIVER` に受信先 ID、`AITUBER_KEY` にサーバーの `AITUBERKIT_API_KEY` と同じ値を設定します。`http://127.0.0.1:3000/api/v1/speak/` の HTTP 202 はキューへの受付です。発話と YouTube 連携は AITuberKit 側で行います。 |
+| VCClient | v3 のローカルサーバーに接続し、変換後の声を再生します。以下の手順でサーバーと入出力を設定してください。 |
 
 秘密値はプロセスに環境変数として渡します。ソース、URL、コマンド履歴には値を残さないでください。
+
+### VCClient でマイク音声を変換する
+
+[VCClient のサーバー](https://github.com/w-okada/voice-changer/tree/dd771c9311e726b37d066010818245136a13987a/src/apps/vcclient-server) をループバック専用で起動します。操作画面の設定に、現在の `PORT` に合わせたコマンドが表示されます。標準ポートの場合は次のとおりです。
+
+```sh
+vcclient-server --listen 127.0.0.1 --port 18888 --allow-origin http://127.0.0.1:4173
+```
+
+利用できる音声モデルを選択し、必要な共用モデルの準備が完了してから、別のターミナルで入出力を指定し変換を開始します。
+
+```sh
+curl --fail -X PUT -H 'Content-Type: application/json' \
+  -d '{"input":"ws","output":"ws"}' http://127.0.0.1:18888/api/v1/route
+curl --fail -X POST http://127.0.0.1:18888/api/v1/start
+```
+
+音声の接続は1つだけです。他の音声クライアントを切断し、ヘッドホンを装着します。スタジオの設定で「VCClient でマイク音声を変換」を有効にしてからマイクをオンにします。`ws://127.0.0.1:18888/ws/audio` へモノラルの Float32 音声を送ります。GUI 専用の動的なポートやトークンを使う構成には対応していません。
 
 ### 他のローカルアプリから読み上げる
 
