@@ -15,7 +15,7 @@ test('ignore history, owner, duplicates, stale posts, unsupported events and rep
   const turns = {report(){},submit:item => accepted.push(item)}
   const intake = chatIntake({turns,channelId:'host',mode:'apple',now:() => now})
   intake.ready()
-  intake.accept([comment('old','a',49999),comment('self','host'),comment('one','a',now),comment('one','b',now),
+  intake.accept([comment('old','a',49999),comment('self','host',now),comment('one','a',now),comment('one','b',now),
     comment('flood','a',now),{id:'gift',snippet:{type:'superChatEvent'}}])
   now += 11000
   intake.accept([comment('two','a',now)])
@@ -46,20 +46,18 @@ test('moderation events cancel queued comments and delayed generation before pla
 test('the reader observes empty cursors and server pacing, retries once, resyncs and never plays history',async () => {
   const requests = [],delays = [],accepted = [],states = []
   const sequence = [
-    {items:[comment('history')],nextPageToken:'first',pollingIntervalMillis:3200},
-    {items:[],nextPageToken:'second',pollingIntervalMillis:9400},
-    new LiveError('network','network'),
-    {items:[comment('new')],nextPageToken:'third',pollingIntervalMillis:1200},
-    new LiveError('bad cursor','invalidPageToken'),
-    {items:[comment('replayed')],nextPageToken:'again',pollingIntervalMillis:5500},
-    {offlineAt:'end',items:[comment('ended')]}
+    () => ({items:[comment('history')],nextPageToken:'first',pollingIntervalMillis:3200}),
+    () => ({items:[],nextPageToken:'second',pollingIntervalMillis:9400}),
+    () => { throw new LiveError('network','network') },
+    () => ({items:[comment('new')],nextPageToken:'third',pollingIntervalMillis:1200}),
+    () => { throw new LiveError('bad cursor','invalidPageToken') },
+    () => ({items:[comment('replayed')],nextPageToken:'again',pollingIntervalMillis:5500}),
+    () => ({offlineAt:'end',items:[comment('ended')]})
   ]
   const api = {async comments(id,cursor) {
     assert.equal(id,'chat')
     requests.push(cursor)
-    const result = sequence.shift()
-    if (result instanceof Error) throw result
-    return result
+    return sequence.shift()()
   }}
   const turns = {report(){},submit:item => accepted.push(item)}
   await assert.rejects(receiveChat({api,program:{chatId:'chat'},channelId:'host',mode:'apple',
